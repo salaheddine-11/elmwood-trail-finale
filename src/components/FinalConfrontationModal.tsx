@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useGameStore } from '../engine/store';
 import { audioEngine } from '../engine/audioEngine';
+import { CinematicMedia } from './CinematicMedia';
 import { ZOEY_DIARY_PAGES } from '../data/chatsData';
 import { AUDIO_RECORDINGS } from '../data/callsData';
 
@@ -40,7 +41,6 @@ export const FinalConfrontationModal: React.FC = () => {
   const [step, setStep] = useState<'keypad' | 'standoff'>('keypad');
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState('');
-  const [bannerImgFailed, setBannerImgFailed] = useState(false);
 
   // Reset modal state cleanly every time FinalConfrontationModal opens
   useEffect(() => {
@@ -48,7 +48,6 @@ export const FinalConfrontationModal: React.FC = () => {
       setStep('keypad');
       setCode('');
       setCodeError('');
-      setBannerImgFailed(false);
     }
   }, [showConfrontationModal]);
 
@@ -128,17 +127,16 @@ export const FinalConfrontationModal: React.FC = () => {
         className="w-full max-w-2xl max-h-[92vh] flex flex-col rounded-sm overflow-hidden bg-[#141518] border border-[#EAE4D9]/18 shadow-[0_32px_90px_rgba(0,0,0,0.88)] text-[#EAE4D9]"
       >
         {/* Noir Thriller Cinematic Banner */}
-        <div className="relative h-28 w-full overflow-hidden shrink-0 border-b border-white/10">
-          {!bannerImgFailed ? (
-            <img
-              src="./assets/images/scenes/harbor_pump.jpg"
-              alt="Harbor Pump Station Standoff"
-              onError={() => setBannerImgFailed(true)}
-              className="w-full h-full object-cover brightness-[0.72] contrast-[1.06]"
-            />
-          ) : (
-            <div className="w-full h-full bg-[#151210]" />
-          )}
+        <div className="relative h-28 w-full overflow-hidden shrink-0 border-b border-white/10 bg-[#151210]">
+          <CinematicMedia
+            videoKey="harbor_breach"
+            posterSrc="./assets/images/scenes/bulkhead_door.jpg"
+            fallbackSrc="./assets/images/scenes/harbor_pump.jpg"
+            alt="Sublevel B Riveted Steel Bulkhead Door"
+            className="w-full h-full relative overflow-hidden"
+            imgClassName="brightness-[0.76] contrast-[1.06]"
+            videoClassName="brightness-[0.76] contrast-[1.06]"
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-[#141518] via-[#141518]/55 to-transparent" />
           <button
             type="button"

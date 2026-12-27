@@ -27,10 +27,12 @@ export const AVAILABLE_ASSETS = {
     "./assets/audio/voices/call_rajan_dec23.wav",
     "./assets/audio/voices/call_valeria_vault8.wav",
     "./assets/audio/voices/call_zoey_recovered.wav"
-  ]
+  ],
+  "videos": []
 } as const;
 export const AVAILABLE_ASSET_SET = new Set<string>([
   ...AVAILABLE_ASSETS.portraits,
   ...AVAILABLE_ASSETS.music,
   ...AVAILABLE_ASSETS.voices,
+  ...AVAILABLE_ASSETS.videos,
 ]);

@@ -236,9 +236,17 @@ export const DeskHub: React.FC = () => {
       <button
         type="button"
         onClick={() => handleOpenView('board', 'twine')}
-        className="group relative z-10 w-full h-[78px] shrink-0 corkboard-bg border-b-[4px] border-[#261D16] shadow-[0_10px_26px_rgba(0,0,0,0.68)] px-6 md:px-12 flex items-center justify-between cursor-pointer text-left transition-all hover:brightness-110"
+        className="group relative z-10 w-full h-[78px] shrink-0 overflow-hidden corkboard-bg border-b-[4px] border-[#261D16] shadow-[0_10px_26px_rgba(0,0,0,0.68)] px-6 md:px-12 flex items-center justify-between cursor-pointer text-left transition-all hover:brightness-110"
         title="Inspect Suspect Corkboard"
       >
+        <img
+          src="./assets/images/textures/corkboard_dark.jpg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-85 brightness-[0.78] pointer-events-none select-none"
+          draggable={false}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0B0C0E]/35 via-transparent to-[#0B0C0E]/45 pointer-events-none" />
         {/* Subtle red cotton twine SVG connecting the mini Polaroids */}
         <svg
           className="absolute inset-0 w-full h-full pointer-events-none opacity-75"
@@ -647,26 +655,16 @@ export const DeskHub: React.FC = () => {
               onClick={() => handleOpenView('scene', 'click')}
               className="group relative text-left folded-map-paper rounded-[2px] p-2.5 pt-3 cursor-pointer"
             >
-              {/* Faint Riverstone Topographical Contour & Road Lines */}
-              <svg
-                viewBox="0 0 260 150"
-                className="absolute inset-0 w-full h-full pointer-events-none opacity-[0.22]"
-                aria-hidden="true"
-              >
-                <path
-                  d="M-10 35 Q 60 15, 130 42 T 270 30 M-10 80 Q 75 60, 145 92 T 270 78 M25 0 Q 45 75, 18 150 M180 0 Q 200 72, 172 150"
-                  fill="none"
-                  stroke="#524940"
-                  strokeWidth="0.9"
+              {/* Real Riverstone County Topographical Map Artwork blended onto folded cardstock */}
+              <div className="absolute inset-0 overflow-hidden rounded-[2px] pointer-events-none">
+                <img
+                  src="./assets/images/maps/riverstone_topo_map.jpg"
+                  alt=""
+                  aria-hidden="true"
+                  className="w-full h-full object-cover opacity-[0.34] mix-blend-multiply scale-110 select-none"
+                  draggable={false}
                 />
-                <path
-                  d="M12 122 L 94 114 L 164 132 L 248 118"
-                  fill="none"
-                  stroke="#7F1D1D"
-                  strokeWidth="0.8"
-                  strokeDasharray="3 3"
-                />
-              </svg>
+              </div>
 
               {/* Hanging Antique-Brass Car Key Fob resting on top-right corner */}
               <div className="absolute -top-2 right-2.5 z-20 flex items-center gap-1.5 bg-[#1B1815] border border-[#B8935A]/65 px-2 py-0.5 rounded-[3px] shadow-[0_6px_14px_rgba(0,0,0,0.68)]">

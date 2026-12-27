@@ -330,11 +330,19 @@ export const SuspectBoard: React.FC = () => {
           style={{
             backgroundColor: '#2A2118',
             backgroundImage:
-              'radial-gradient(rgba(234, 228, 217, 0.05) 1px, transparent 0), radial-gradient(rgba(15, 10, 6, 0.42) 1px, transparent 0), radial-gradient(ellipse at 50% 34%, rgba(184, 147, 90, 0.09) 0%, rgba(31, 24, 18, 0.4) 60%, rgba(12, 9, 6, 0.72) 100%)',
-            backgroundSize: '18px 18px, 14px 14px, 100% 100%',
-            backgroundPosition: '0 0, 7px 7px, 0 0',
+              'radial-gradient(ellipse at 50% 34%, rgba(184, 147, 90, 0.09) 0%, rgba(31, 24, 18, 0.4) 60%, rgba(12, 9, 6, 0.72) 100%)',
           }}
         >
+          {/* Photorealistic Macro Dark Corkboard Surface */}
+          <img
+            src="./assets/images/textures/corkboard_dark.jpg"
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover opacity-90 brightness-[0.82] contrast-[1.04] pointer-events-none select-none"
+            draggable={false}
+          />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_36%,transparent_30%,rgba(11,12,14,0.62)_100%)] pointer-events-none" />
+
           {/* Crisp Rubber-Stamp Confirmation Banner when a Red-String Deduction Locks In */}
           <AnimatePresence>
             {stampBanner && (

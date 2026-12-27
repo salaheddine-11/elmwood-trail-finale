@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
 import { RotateCcw, Home, Search } from 'lucide-react';
 import { ENDINGS } from '../data/storyActs';
@@ -7,6 +7,7 @@ import { ZOEY_DIARY_PAGES } from '../data/chatsData';
 import { AUDIO_RECORDINGS } from '../data/callsData';
 import { useGameStore } from '../engine/store';
 import { audioEngine } from '../engine/audioEngine';
+import { CinematicMedia, hasCinematicVideo } from './CinematicMedia';
 
 interface DetectiveRankInfo {
   grade: 'S' | 'A' | 'B';
@@ -76,21 +77,8 @@ export const EndingScreen: React.FC = () => {
   const ending = ENDINGS[resolvedEndingId];
   const isDarkOrBittersweet = resolvedEndingId !== 'true_light';
 
-  // Fallback chain: ending_dark_truth.jpg -> epilogue_dawn.jpg -> solid obsidian
   const primaryImage = isDarkOrBittersweet ? DARK_TRUTH_IMAGE : DAWN_FALLBACK_IMAGE;
-  const [bgSrc, setBgSrc] = useState<string | null>(primaryImage);
-
-  useEffect(() => {
-    setBgSrc(isDarkOrBittersweet ? DARK_TRUTH_IMAGE : DAWN_FALLBACK_IMAGE);
-  }, [isDarkOrBittersweet]);
-
-  const handleBgError = () => {
-    if (bgSrc === DARK_TRUTH_IMAGE) {
-      setBgSrc(DAWN_FALLBACK_IMAGE);
-    } else {
-      setBgSrc(null);
-    }
-  };
+  const endingVideoKey = isDarkOrBittersweet ? 'ending_dark_truth' : 'epilogue_dawn';
 
   const mins = Math.max(1, Math.round(playtimeSeconds / 60));
 
@@ -171,18 +159,18 @@ export const EndingScreen: React.FC = () => {
 
   return (
     <div className="relative w-full h-full overflow-y-auto flex flex-col px-6 py-9 noir-film-grain text-[#EAE4D9] bg-[#0B0C0E]">
-      {/* Full-Bleed Dawn / Dark Truth Epilogue Painting */}
-      {bgSrc ? (
-        <img
-          src={bgSrc}
-          alt={ending.title}
-          onError={handleBgError}
-          className="fixed inset-0 w-full h-full object-cover select-none brightness-[0.52] saturate-[0.88] ken-burns-drift"
-          draggable={false}
-        />
-      ) : (
-        <div className="fixed inset-0 bg-[#0B0C0E]" />
-      )}
+      {/* Full-Bleed Dawn / Dark Truth Epilogue Painting or Optional Living Veo Loop */}
+      <CinematicMedia
+        videoKey={endingVideoKey}
+        posterSrc={primaryImage}
+        fallbackSrc={DAWN_FALLBACK_IMAGE}
+        alt={ending.title}
+        className="fixed inset-0 w-full h-full select-none overflow-hidden bg-[#0B0C0E]"
+        imgClassName={`brightness-[0.52] saturate-[0.88] ${
+          hasCinematicVideo(endingVideoKey) ? '' : 'ken-burns-drift'
+        }`}
+        videoClassName="brightness-[0.54] saturate-[0.9]"
+      />
       <div className="fixed inset-0 bg-gradient-to-t from-[#0B0C0E] via-[#0B0C0E]/78 to-[#0B0C0E]/50 pointer-events-none" />
       <div className="fixed inset-0 noir-vignette pointer-events-none" />
 

@@ -461,13 +461,24 @@ export const RiverstoneBrowser: React.FC = () => {
 
                 {/* Right Archive & Harbor Almanac Column */}
                 <div className="lg:col-span-5 p-7 space-y-5 bg-[#E6DEC8]/65">
-                  <article className="space-y-2 pb-5 border-b border-[#1F1B18]/20">
+                  <article className="space-y-2.5 pb-5 border-b border-[#1F1B18]/20">
                     <div className="text-[10px] font-mono-terminal font-bold uppercase tracking-[0.22em] text-[#524940]">
                       Archive Clipping · October 12, 2012
                     </div>
                     <h4 className="font-serif-noir text-lg font-bold text-[#1A1613] leading-snug">
                       East Pier Tragedy Ruled Accidental; ADA Lead Investigator Resigns
                     </h4>
+                    <figure className="bg-[#DFD6C0] p-1.5 border border-[#1F1B18]/25">
+                      <img
+                        src="./assets/images/evidence/gazette_2012_archive.jpg"
+                        alt="Riverstone East Pier seawall archival press photograph from October 2012"
+                        className="w-full h-36 object-cover grayscale contrast-[1.08] sepia-[0.14]"
+                        draggable={false}
+                      />
+                      <figcaption className="pt-1.5 px-0.5 text-[9.5px] font-mono-terminal text-[#524940] leading-tight">
+                        FIG. 1 — East Pier concrete seawall at dawn, Oct 12, 2012 · Gazette Photo Desk
+                      </figcaption>
+                    </figure>
                     <p className="text-xs text-[#38312B] leading-relaxed font-serif-noir">
                       Following the sudden drowning of 21-year-old Victoria Cooper near Riverstone
                       East Pier during the Brown’s Murder inquiry, ADA Director Maxwell closed the
@@ -864,67 +875,43 @@ export const RiverstoneBrowser: React.FC = () => {
                       </pattern>
                     </defs>
 
-                    {/* Base Survey Grid */}
+                    {/* Base Illustrated Pacific Northwest Topographic Survey Map */}
+                    <image
+                      href="./assets/images/maps/riverstone_topo_map.jpg"
+                      x="0"
+                      y="0"
+                      width="760"
+                      height="400"
+                      preserveAspectRatio="xMidYMid slice"
+                      opacity="0.88"
+                    />
+                    {/* Subtle Dark Tactical Dimming Veil so brass/crimson survey overlays pop */}
+                    <rect width="760" height="400" fill="rgba(14,15,18,0.46)" />
                     <rect width="760" height="400" fill="url(#surveyGrid)" />
 
-                    {/* Elmwood Forest Contour */}
-                    <path
-                      d="M 20 30 C 120 15, 290 25, 320 120 C 345 195, 295 290, 175 305 C 80 318, 25 250, 15 160 Z"
-                      fill="#1F2621"
-                      stroke="rgba(136,168,138,0.28)"
-                      strokeWidth="1.2"
-                      strokeDasharray="4 4"
-                    />
+                    {/* Regional Cartography Watermarks */}
                     <text
-                      x="54"
-                      y="72"
-                      fill="rgba(234,228,217,0.34)"
-                      fontSize="10"
+                      x="38"
+                      y="52"
+                      fill="rgba(234,228,217,0.58)"
+                      fontSize="9.5"
                       fontFamily="monospace"
-                      letterSpacing="2.5"
+                      fontWeight="bold"
+                      letterSpacing="2.4"
                     >
                       ELMWOOD TIMBER RESERVE
                     </text>
-
-                    {/* Riverstone Bay Water Mass (Muted Slate Navy) */}
-                    <path
-                      d="M 465 400 C 485 335, 535 285, 588 260 C 640 235, 700 220, 760 212 L 760 400 Z"
-                      fill="#18222B"
-                      stroke="rgba(163,155,143,0.32)"
-                      strokeWidth="1.4"
-                    />
-                    <path
-                      d="M 498 400 C 518 352, 560 308, 610 286 C 655 266, 708 250, 760 245"
-                      fill="none"
-                      stroke="rgba(234,228,217,0.14)"
-                      strokeWidth="1"
-                      strokeDasharray="5 5"
-                    />
                     <text
-                      x="600"
-                      y="372"
-                      fill="rgba(234,228,217,0.36)"
-                      fontSize="11"
+                      x="488"
+                      y="374"
+                      fill="rgba(234,228,217,0.55)"
+                      fontSize="10.5"
                       fontFamily="monospace"
-                      letterSpacing="2.5"
+                      fontWeight="bold"
+                      letterSpacing="2.6"
                     >
                       RIVERSTONE BAY
                     </text>
-
-                    {/* Pier 4 Structural Docks */}
-                    <g stroke="rgba(234,228,217,0.35)" strokeWidth="2">
-                      <line x1="598" y1="304" x2="646" y2="322" />
-                      <line x1="612" y1="286" x2="656" y2="302" />
-                      <line x1="582" y1="322" x2="624" y2="340" />
-                    </g>
-
-                    {/* Surface Roads */}
-                    <path
-                      d="M 155 122 Q 285 95 418 96 Q 520 112 572 224 L 598 304"
-                      fill="none"
-                      stroke="rgba(234,228,217,0.22)"
-                      strokeWidth="1.4"
-                    />
 
                     {/* Compass Bearing from Lily's Treehouse -> East Pier */}
                     <line

@@ -18,6 +18,7 @@ const manifest = {
   portraits: listRelFiles('images/portraits'),
   music: listRelFiles('audio/music'),
   voices: listRelFiles('audio/voices'),
+  videos: listRelFiles('videos'),
 };
 
 fs.mkdirSync(outDir, { recursive: true });
@@ -29,9 +30,10 @@ fs.writeFileSync(
     `  ...AVAILABLE_ASSETS.portraits,\n` +
     `  ...AVAILABLE_ASSETS.music,\n` +
     `  ...AVAILABLE_ASSETS.voices,\n` +
+    `  ...AVAILABLE_ASSETS.videos,\n` +
     `]);\n`,
   'utf-8'
 );
 console.log(
-  `[asset-manifest] portraits=${manifest.portraits.length} music=${manifest.music.length} voices=${manifest.voices.length}`
+  `[asset-manifest] portraits=${manifest.portraits.length} music=${manifest.music.length} voices=${manifest.voices.length} videos=${manifest.videos.length}`
 );

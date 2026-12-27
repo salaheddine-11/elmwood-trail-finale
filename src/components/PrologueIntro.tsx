@@ -5,6 +5,7 @@ import { useGameStore } from '../engine/store';
 import { audioEngine } from '../engine/audioEngine';
 import { AUDIO_RECORDINGS } from '../data/callsData';
 import { PrologueChoice } from '../engine/types';
+import { CinematicMedia, hasCinematicVideo } from './CinematicMedia';
 
 type Beat = 1 | 2 | 3 | 4;
 
@@ -27,7 +28,6 @@ export const PrologueIntro: React.FC = () => {
   const [callState, setCallState] = useState<'ringing' | 'active' | 'ended'>('ringing');
   const [callElapsed, setCallElapsed] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState<PrologueChoice | undefined>(undefined);
-  const [carImgFailed, setCarImgFailed] = useState(false);
   const [mansionImgFailed, setMansionImgFailed] = useState(false);
   const [lilyImgFailed, setLilyImgFailed] = useState(false);
 
@@ -235,12 +235,11 @@ export const PrologueIntro: React.FC = () => {
   };
 
   const isInsideCar = beat === 1 || beat === 2;
-  const activeBgKey =
-    isInsideCar && !carImgFailed
-      ? 'car_windshield'
-      : !mansionImgFailed
-        ? 'kyle_mansion'
-        : 'fallback';
+  const activeBgKey = isInsideCar
+    ? 'car_windshield'
+    : !mansionImgFailed
+      ? 'kyle_mansion'
+      : 'fallback';
   const activeBgSrc =
     activeBgKey === 'car_windshield'
       ? CAR_WINDSHIELD_IMG
@@ -255,32 +254,38 @@ export const PrologueIntro: React.FC = () => {
       }}
       className="relative w-full h-full overflow-hidden bg-[#0B0C0E] text-[#EAE4D9] select-none noir-film-grain"
     >
-      {/* Full-bleed atmospheric backdrop: Beats 1-2 inside Adam's car -> Beat 3-4 crossfade to Kyle's gates */}
+      {/* Full-bleed atmospheric backdrop: Beats 1-2 inside Adam's car (or prologue_drive video) -> Beat 3-4 crossfade to Kyle's gates */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <AnimatePresence mode="sync">
           {activeBgSrc ? (
-            <motion.img
+            <motion.div
               key={activeBgKey}
-              src={activeBgSrc}
-              alt={
-                activeBgKey === 'car_windshield'
-                  ? 'Midnight rain on Adam’s windshield outside Kyle’s gates'
-                  : 'Kyle’s Estate Gates in the Midnight Rain'
-              }
-              onError={() => {
-                if (activeBgKey === 'car_windshield') {
-                  setCarImgFailed(true);
-                } else {
-                  setMansionImgFailed(true);
-                }
-              }}
               initial={{ opacity: 0 }}
-              animate={{ opacity: beat === 2 ? 0.5 : 0.68 }}
+              animate={{ opacity: beat === 2 ? 0.52 : 0.7 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 1.45, ease: 'easeOut' }}
-              className="absolute inset-0 w-full h-full object-cover object-center ken-burns-drift"
-              draggable={false}
-            />
+              className="absolute inset-0 w-full h-full"
+            >
+              {activeBgKey === 'car_windshield' ? (
+                <CinematicMedia
+                  videoKey="prologue_drive"
+                  posterSrc={CAR_WINDSHIELD_IMG}
+                  fallbackSrc={KYLE_MANSION_IMG}
+                  alt="Midnight rain on Adam’s windshield outside Kyle’s gates"
+                  className="w-full h-full relative overflow-hidden"
+                  imgClassName={`object-center ${hasCinematicVideo('prologue_drive') ? '' : 'ken-burns-drift'}`}
+                  videoClassName="object-center"
+                />
+              ) : (
+                <img
+                  src={activeBgSrc}
+                  alt="Kyle’s Estate Gates in the Midnight Rain"
+                  onError={() => setMansionImgFailed(true)}
+                  className="w-full h-full object-cover object-center ken-burns-drift"
+                  draggable={false}
+                />
+              )}
+            </motion.div>
           ) : (
             <motion.div
               key="fallback-bg"

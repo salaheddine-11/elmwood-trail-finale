@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useGameStore } from '../engine/store';
 import { audioEngine } from '../engine/audioEngine';
+import { CinematicMedia } from './CinematicMedia';
 import { AudioVolumes } from '../engine/types';
 
 export const MainMenu: React.FC = () => {
@@ -32,7 +33,6 @@ export const MainMenu: React.FC = () => {
   } = useGameStore();
 
   const [panel, setPanel] = useState<'none' | 'saves' | 'options'>('none');
-  const [heroFailed, setHeroFailed] = useState(false);
 
   useEffect(() => {
     refreshSaveSlots();
@@ -67,21 +67,22 @@ export const MainMenu: React.FC = () => {
 
   return (
     <div className="relative w-full h-full overflow-hidden flex items-center justify-between px-12 md:px-20 py-12 bg-[#0B0C0E] noir-film-grain">
-      {/* Full-bleed Riverstone Harbor Key Art */}
-      {!heroFailed ? (
-        <motion.img
-          src="./assets/images/scenes/main_menu.jpg"
+      {/* Full-bleed Riverstone Harbor Key Art / Optional Living Veo Loop */}
+      <motion.div
+        initial={{ scale: 1.06, opacity: 0 }}
+        animate={{ scale: 1.01, opacity: 1 }}
+        transition={{ duration: 1.8, ease: 'easeOut' }}
+        className="absolute inset-0 w-full h-full select-none bg-[radial-gradient(ellipse_at_top_right,#1D1814_0%,#0E0F11_62%,#0B0C0E_100%)]"
+      >
+        <CinematicMedia
+          videoKey="main_menu_loop"
+          posterSrc="./assets/images/scenes/main_menu.jpg"
           alt="Riverstone Harbor at Midnight"
-          onError={() => setHeroFailed(true)}
-          initial={{ scale: 1.06, opacity: 0 }}
-          animate={{ scale: 1.01, opacity: 1 }}
-          transition={{ duration: 1.8, ease: 'easeOut' }}
-          className="absolute inset-0 w-full h-full object-cover object-center select-none"
-          draggable={false}
+          className="w-full h-full relative overflow-hidden"
+          imgClassName="object-center"
+          videoClassName="object-center"
         />
-      ) : (
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,#1D1814_0%,#0E0F11_62%,#0B0C0E_100%)]" />
-      )}
+      </motion.div>
 
       {/* Subtle Editorial Left Scrim — lets the harbor art breathe on the right */}
       <div className="absolute inset-0 bg-gradient-to-r from-[#0B0C0E]/92 via-[#0B0C0E]/58 to-[#0B0C0E]/18 pointer-events-none" />
