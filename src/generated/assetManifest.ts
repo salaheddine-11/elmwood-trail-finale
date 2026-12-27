@@ -15,7 +15,11 @@ export const AVAILABLE_ASSETS = {
     "./assets/images/portraits/zoey.jpg"
   ],
   "music": [],
-  "voices": []
+  "voices": [
+    "./assets/audio/voices/call_amanda_truth.wav",
+    "./assets/audio/voices/call_valeria_vault8.wav",
+    "./assets/audio/voices/call_zoey_recovered.wav"
+  ]
 } as const;
 export const AVAILABLE_ASSET_SET = new Set<string>([
   ...AVAILABLE_ASSETS.portraits,

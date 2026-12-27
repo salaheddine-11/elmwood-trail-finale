@@ -174,24 +174,33 @@ class NoirAudioEngine {
     });
   }
 
+  private resolveAudioAsset(preferredPath: string): string | null {
+    const base = preferredPath.replace(/\.(mp3|wav|ogg)$/i, '');
+    for (const ext of ['.mp3', '.wav', '.ogg']) {
+      const candidate = `${base}${ext}`;
+      if (AVAILABLE_ASSET_SET.has(candidate)) return candidate;
+    }
+    return null;
+  }
+
   public async setMood(mood: MusicMood) {
     this.currentMood = mood;
     if (!this.initialized) return;
 
-    const fileUrl = MUSIC_FILE_MAP[mood];
+    const resolvedUrl = this.resolveAudioAsset(MUSIC_FILE_MAP[mood]);
     if (this.htmlMusic) {
       this.htmlMusic.pause();
       this.htmlMusic = null;
     }
 
-    if (!AVAILABLE_ASSET_SET.has(fileUrl)) {
+    if (!resolvedUrl) {
       this.startSynthMood(mood);
       return;
     }
 
-    // Play drop-in Lyria 4 music file; fall back to Web Audio Noir pad if decode fails
+    // Play drop-in Lyria music file; fall back to Web Audio Noir pad if decode fails
     try {
-      const audio = new Audio(fileUrl);
+      const audio = new Audio(resolvedUrl);
       audio.loop = true;
       audio.volume = this.muted ? 0 : this.volumes.master * this.volumes.music;
       await audio.play();
@@ -208,12 +217,13 @@ class NoirAudioEngine {
   ): Promise<'file' | 'fallback'> {
     this.stopVoice();
     this.unlock();
-    if (!AVAILABLE_ASSET_SET.has(filePath)) {
+    const resolvedUrl = this.resolveAudioAsset(filePath);
+    if (!resolvedUrl) {
       this.playSfx('call_connect');
       return 'fallback';
     }
     try {
-      const audio = new Audio(filePath);
+      const audio = new Audio(resolvedUrl);
       audio.volume = this.muted ? 0 : this.volumes.master * this.volumes.voice;
       audio.onended = () => onEnded?.();
       await audio.play();
