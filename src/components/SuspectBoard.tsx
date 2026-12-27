@@ -47,6 +47,11 @@ export const SuspectBoard: React.FC = () => {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [cursorPx, setCursorPx] = useState<{ x: number; y: number } | null>(null);
   const [recentSolvedId, setRecentSolvedId] = useState<string | null>(null);
+  const [stampBanner, setStampBanner] = useState<{
+    id: string;
+    title: string;
+    detail: string;
+  } | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [trayExpanded, setTrayExpanded] = useState(true);
   const [feedback, setFeedback] = useState<{ ok: boolean; title: string; text: string } | null>(
@@ -54,6 +59,13 @@ export const SuspectBoard: React.FC = () => {
   );
 
   const pinnedItems = EVIDENCE_ITEMS.filter((e) => unlockedEvidence.includes(e.id));
+
+  // Auto-dismiss the rubber-stamp deduction banner after 3.6s
+  useEffect(() => {
+    if (!stampBanner) return;
+    const timer = window.setTimeout(() => setStampBanner(null), 3600);
+    return () => window.clearTimeout(timer);
+  }, [stampBanner]);
 
   // Measure corkboard pixel dimensions so SVG Bezier twine anchors accurately to pushpins
   useEffect(() => {
@@ -71,17 +83,20 @@ export const SuspectBoard: React.FC = () => {
     return () => ro.disconnect();
   }, []);
 
-  // Escape cancels active twine selection
+  // Capture-phase Escape cancels active twine selection before App returns to desk_hub
   useEffect(() => {
     if (!selectedFirst) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        audioEngine.playSfx('click');
         setSelectedFirst(null);
         setCursorPx(null);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
   }, [selectedFirst]);
 
   const getItemPos = (evidenceId: string): { x: number; y: number } => {
@@ -126,7 +141,7 @@ export const SuspectBoard: React.FC = () => {
 
   const handleCardClick = (evidenceId: string, clientX?: number, clientY?: number) => {
     if (!selectedFirst) {
-      audioEngine.playSfx('click');
+      audioEngine.playSfx('pin');
       setSelectedFirst(evidenceId);
       setFeedback(null);
       if (boardRef.current && clientX !== undefined && clientY !== undefined) {
@@ -136,6 +151,7 @@ export const SuspectBoard: React.FC = () => {
       return;
     }
     if (selectedFirst === evidenceId) {
+      audioEngine.playSfx('pin');
       setSelectedFirst(null);
       setCursorPx(null);
       return;
@@ -144,13 +160,23 @@ export const SuspectBoard: React.FC = () => {
     const result = tryBoardConnection(selectedFirst, evidenceId);
     setFeedback(result);
     if (result.ok) {
+      audioEngine.playSfx('twine');
       const matched = BOARD_CONNECTIONS.find(
         (c) =>
           (c.fromId === selectedFirst && c.toId === evidenceId) ||
           (c.fromId === evidenceId && c.toId === selectedFirst)
       );
-      if (matched) setRecentSolvedId(matched.id);
+      if (matched) {
+        setRecentSolvedId(matched.id);
+        setStampBanner({
+          id: matched.id,
+          title: matched.deductionTitle,
+          detail: matched.deductionText,
+        });
+      }
       setTrayExpanded(true);
+    } else {
+      audioEngine.playSfx('twine');
     }
     setSelectedFirst(null);
     setCursorPx(null);
@@ -185,6 +211,7 @@ export const SuspectBoard: React.FC = () => {
 
     if (!drag.moved && dist >= 6) {
       drag.moved = true;
+      audioEngine.playSfx('pin');
       setDraggingId(drag.id);
     }
 
@@ -212,7 +239,9 @@ export const SuspectBoard: React.FC = () => {
       // ignore
     }
 
-    if (!wasMoved) {
+    if (wasMoved) {
+      audioEngine.playSfx('pin');
+    } else {
       handleCardClick(evidenceId, e.clientX, e.clientY);
     }
   };
@@ -232,7 +261,7 @@ export const SuspectBoard: React.FC = () => {
   };
 
   const handleResetLayout = () => {
-    audioEngine.playSfx('click');
+    audioEngine.playSfx('pin');
     for (const item of EVIDENCE_ITEMS) {
       setBoardPosition(item.id, { ...item.pinPosition });
     }
@@ -306,6 +335,36 @@ export const SuspectBoard: React.FC = () => {
             backgroundPosition: '0 0, 7px 7px, 0 0',
           }}
         >
+          {/* Crisp Rubber-Stamp Confirmation Banner when a Red-String Deduction Locks In */}
+          <AnimatePresence>
+            {stampBanner && (
+              <motion.div
+                key={stampBanner.id}
+                initial={{ opacity: 0, y: -12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.24, ease: 'easeOut' }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setStampBanner(null);
+                }}
+                className="absolute top-3.5 left-1/2 -translate-x-1/2 z-40 max-w-md w-[min(420px,92%)] paper-surface rounded-[2px] border border-[#1F1B18]/25 px-4 py-2.5 flex items-center justify-between gap-3 cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <div className="font-typewriter text-[9px] uppercase tracking-[0.2em] text-[#524940]">
+                    Red-String Deduction Logged
+                  </div>
+                  <div className="font-serif-noir text-xs font-bold text-[#1F1B18] truncate mt-0.5">
+                    {stampBanner.title}
+                  </div>
+                </div>
+                <span className="stamp-slam shrink-0 px-2 py-0.5 border-2 border-[#8E2424] text-[#8E2424] font-typewriter text-[9.5px] font-bold uppercase tracking-[0.2em] rounded-[1px]">
+                  Confirmed
+                </span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           {/* Inline Non-Match Note */}
           <AnimatePresence>
             {feedback && !feedback.ok && (
@@ -467,12 +526,12 @@ export const SuspectBoard: React.FC = () => {
                   onPointerUp={(e) => handleCardPointerUp(e, item.id)}
                   onPointerCancel={handleCardPointerCancel}
                   style={{
-                    transform: `rotate(${tilt}deg) scale(${isDragging ? 1.04 : isSelected ? 1.02 : 1})`,
+                    transform: `rotate(${tilt}deg) scale(${isDragging ? 1.05 : isSelected ? 1.03 : 1})`,
                   }}
-                  className={`relative w-[166px] h-[122px] rounded-[2px] p-1.5 pb-2 flex flex-col bg-[#EAE3D2] text-left touch-none select-none transition-shadow duration-150 ${
+                  className={`relative w-[166px] h-[122px] rounded-[2px] p-1.5 pb-2 flex flex-col bg-[#EAE3D2] polaroid-sheen text-left touch-none select-none transition-[transform,box-shadow,border-color] duration-150 ${
                     isDragging
-                      ? 'cursor-grabbing shadow-[0_22px_38px_rgba(0,0,0,0.82)]'
-                      : 'cursor-grab hover:shadow-[0_16px_30px_rgba(0,0,0,0.75)] shadow-[0_9px_22px_rgba(0,0,0,0.68)]'
+                      ? 'cursor-grabbing shadow-[0_24px_42px_rgba(0,0,0,0.84)]'
+                      : 'cursor-grab hover:shadow-[0_18px_32px_rgba(0,0,0,0.78)] shadow-[0_10px_24px_rgba(0,0,0,0.7)]'
                   } ${
                     isSelected
                       ? 'ring-2 ring-[#B8935A] border border-[#B8935A]'
@@ -499,7 +558,7 @@ export const SuspectBoard: React.FC = () => {
                     />
                   </div>
 
-                  {/* Matte Photo Window */}
+                  {/* Matte Photo Window with Subtle Physical Gloss Sheen */}
                   <div className="relative w-full h-[60px] shrink-0 overflow-hidden bg-[#141518] border border-[#1F1B18]/20">
                     {!imgBroken && item.image ? (
                       <img
@@ -521,6 +580,16 @@ export const SuspectBoard: React.FC = () => {
                         </span>
                       </div>
                     )}
+
+                    {/* Subtle physical photo emulsion sheen & aged corner dust vignette */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 pointer-events-none"
+                      style={{
+                        background:
+                          'linear-gradient(128deg, rgba(255, 252, 244, 0.14) 0%, transparent 34%, rgba(0, 0, 0, 0.18) 100%)',
+                      }}
+                    />
 
                     <div className="absolute top-1 left-1 px-1 py-0.5 bg-[#0B0C0E]/82 text-[7.5px] font-mono-terminal uppercase tracking-wider text-[#EAE4D9]">
                       Act {item.actFound}
@@ -562,7 +631,7 @@ export const SuspectBoard: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              audioEngine.playSfx('click');
+              audioEngine.playSfx('paper');
               setTrayExpanded((v) => !v);
             }}
             className="flex items-center gap-1 text-[11px] font-mono-terminal text-[#A39B8F] hover:text-[#EAE4D9] cursor-pointer transition"
@@ -604,7 +673,14 @@ export const SuspectBoard: React.FC = () => {
                       {solved ? conn.deductionTitle : `Act ${conn.act} · Unlinked Thread`}
                     </span>
                     {solved && (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#2F5233] shrink-0" />
+                      <div className="flex items-center gap-1 shrink-0">
+                        {isRecent && (
+                          <span className="stamp-slam px-1 py-px border border-[#8E2424] text-[8px] font-typewriter font-bold uppercase tracking-wider text-[#8E2424]">
+                            New
+                          </span>
+                        )}
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#2F5233]" />
+                      </div>
                     )}
                   </div>
                   <p

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Flashlight,
+  Search,
   ZoomIn,
   ZoomOut,
   Maximize2,
@@ -30,6 +31,7 @@ export const EvidenceDesk: React.FC = () => {
 
   const [selectedId, setSelectedId] = useState<string>(visibleItems[0]?.id ?? 'ev_bike_dna');
   const [uvActive, setUvActive] = useState(false);
+  const [loupeActive, setLoupeActive] = useState(false);
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number; inside: boolean }>({
     x: 50,
     y: 50,
@@ -51,17 +53,26 @@ export const EvidenceDesk: React.FC = () => {
     setBrokenImages((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
   };
 
+  // Capture-phase Escape so lightbox or loupe closes cleanly before App returns to desk_hub
   useEffect(() => {
-    if (!lightboxOpen) return;
+    if (!lightboxOpen && !loupeActive) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setLightboxOpen(false);
-        setLightboxZoomed(false);
+        e.preventDefault();
+        e.stopPropagation();
+        if (lightboxOpen) {
+          audioEngine.playSfx('click');
+          setLightboxOpen(false);
+          setLightboxZoomed(false);
+        } else if (loupeActive) {
+          audioEngine.playSfx('click');
+          setLoupeActive(false);
+        }
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [lightboxOpen]);
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
+  }, [lightboxOpen, loupeActive]);
 
   const hotspot = activeItem?.uvHotspot;
   const distToHotspot =
@@ -96,16 +107,28 @@ export const EvidenceDesk: React.FC = () => {
   const handleToggleUv = () => {
     const next = !uvActive;
     setUvActive(next);
-    audioEngine.playSfx('click');
+    if (next) setLoupeActive(false);
+    audioEngine.playSfx('uv_toggle');
     if (next && activeItem?.uvSecret && !inspectedUvIds.includes(activeItem.id)) {
       markUvInspected(activeItem.id);
     }
   };
 
+  const handleToggleLoupe = () => {
+    const next = !loupeActive;
+    setLoupeActive(next);
+    if (next) setUvActive(false);
+    audioEngine.playSfx('click');
+  };
+
   const handleInspectHotspotClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!activeItem) return;
-    if (!uvActive) setUvActive(true);
+    if (!uvActive) {
+      setUvActive(true);
+      setLoupeActive(false);
+      audioEngine.playSfx('uv_toggle');
+    }
     if (!beamRevealedIds.includes(activeItem.id)) {
       setBeamRevealedIds((prev) => [...prev, activeItem.id]);
     }
@@ -118,7 +141,7 @@ export const EvidenceDesk: React.FC = () => {
 
   const handleMarkAnalyzed = () => {
     if (!activeItem) return;
-    audioEngine.playSfx('click');
+    audioEngine.playSfx('paper');
     if (!reviewedIds.includes(activeItem.id)) {
       setReviewedIds((prev) => [...prev, activeItem.id]);
     }
@@ -174,7 +197,7 @@ export const EvidenceDesk: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => {
-                  audioEngine.playSfx('click');
+                  audioEngine.playSfx('folder');
                   setSelectedId(item.id);
                   if (uvActive && item.uvSecret && !inspectedUvIds.includes(item.id)) {
                     markUvInspected(item.id);
@@ -288,7 +311,23 @@ export const EvidenceDesk: React.FC = () => {
                 </h3>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleToggleLoupe}
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-sm text-xs font-medium border transition cursor-pointer ${
+                    loupeActive
+                      ? 'bg-[#241E16] border-[#B8935A]/70 text-[#EAE4D9]'
+                      : 'bg-[#1C1D21] hover:bg-[#25272C] border-white/12 text-[#EAE4D9]'
+                  }`}
+                  title="Toggle 2.4× optical magnifying loupe (or click exhibit photo)"
+                >
+                  <Search
+                    className={`w-3.5 h-3.5 ${loupeActive ? 'text-[#B8935A]' : 'text-[#A39B8F]'}`}
+                  />
+                  {loupeActive ? 'Loupe 2.4×: On' : 'Magnifying Loupe'}
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -300,7 +339,7 @@ export const EvidenceDesk: React.FC = () => {
                   title="Inspect exhibit fullscreen"
                 >
                   <Maximize2 className="w-3.5 h-3.5 text-[#B8935A]" />
-                  Inspect Fullscreen
+                  Fullscreen
                 </button>
 
                 <button
@@ -328,10 +367,17 @@ export const EvidenceDesk: React.FC = () => {
                     onPointerMove={handleMatPointerMove}
                     onPointerEnter={handleMatPointerMove}
                     onPointerLeave={() => setCursorPos((prev) => ({ ...prev, inside: false }))}
+                    onClick={() => {
+                      if (!uvActive && !activeImageBroken) {
+                        handleToggleLoupe();
+                      }
+                    }}
                     className={`relative w-full aspect-[4/3] min-h-[300px] overflow-hidden border select-none bg-[#0B0C0E] transition-colors duration-300 ${
                       uvActive
                         ? 'border-[#574D73] cursor-crosshair'
-                        : 'border-[#EAE4D9]/15 cursor-default'
+                        : loupeActive
+                          ? 'border-[#B8935A]/65 cursor-zoom-out'
+                          : 'border-[#EAE4D9]/15 cursor-zoom-in'
                     }`}
                   >
                     {/* Archival Photo Mounting Corners */}
@@ -362,6 +408,40 @@ export const EvidenceDesk: React.FC = () => {
                         <div className="text-base font-serif-noir font-semibold text-[#EAE4D9] mt-1 max-w-sm">
                           {activeItem.title}
                         </div>
+                      </div>
+                    )}
+
+                    {/* Antique-Brass Optical Magnifying Loupe Lens (2.4× close inspection, zero neon) */}
+                    {loupeActive && !uvActive && cursorPos.inside && !activeImageBroken && activeItem.image && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2 w-[172px] h-[172px] rounded-full border-[3px] border-[#9A7843] shadow-[0_18px_38px_rgba(0,0,0,0.84),inset_0_0_18px_rgba(0,0,0,0.52)] overflow-hidden"
+                        style={{
+                          left: `${cursorPos.x}%`,
+                          top: `${cursorPos.y}%`,
+                          backgroundImage: `url("${activeItem.image}")`,
+                          backgroundRepeat: 'no-repeat',
+                          backgroundSize: '240% 240%',
+                          backgroundPosition: `${cursorPos.x}% ${cursorPos.y}%`,
+                        }}
+                      >
+                        {/* Subtle optical glass curvature reflection & inner dark bezel */}
+                        <div
+                          className="absolute inset-0 rounded-full ring-1 ring-inset ring-[#0B0C0E]/75"
+                          style={{
+                            background:
+                              'radial-gradient(circle at 30% 24%, rgba(255, 250, 240, 0.16) 0%, transparent 48%, rgba(0, 0, 0, 0.24) 100%)',
+                          }}
+                        />
+                        {/* Minimal optical crosshair ticks */}
+                        <span className="absolute top-1.5 left-1/2 -translate-x-1/2 w-px h-2 bg-[#EAE4D9]/35" />
+                        <span className="absolute bottom-5 left-1/2 -translate-x-1/2 w-px h-1.5 bg-[#EAE4D9]/30" />
+                        <span className="absolute left-1.5 top-1/2 -translate-y-1/2 h-px w-2 bg-[#EAE4D9]/35" />
+                        <span className="absolute right-1.5 top-1/2 -translate-y-1/2 h-px w-2 bg-[#EAE4D9]/35" />
+                        {/* Engraved Magnification Stamp */}
+                        <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 px-1.5 py-[1px] rounded-[2px] bg-[#0B0C0E]/80 font-mono-terminal text-[8.5px] tracking-[0.16em] text-[#B8935A]">
+                          2.4×
+                        </span>
                       </div>
                     )}
 
@@ -431,7 +511,11 @@ export const EvidenceDesk: React.FC = () => {
                     {/* Quiet Top-Left Archival Status Strip */}
                     <div className="absolute top-3.5 left-4 z-20 flex items-center gap-2 pointer-events-none">
                       <span className="px-2 py-0.5 bg-[#0B0C0E]/82 border border-white/12 text-[10px] font-mono-terminal uppercase tracking-wider text-[#EAE4D9]">
-                        {uvActive ? '365nm UV Lamp' : 'Archival Mat · 1:1'}
+                        {uvActive
+                          ? '365nm UV Lamp'
+                          : loupeActive
+                            ? 'Optical Loupe · 2.4×'
+                            : 'Archival Mat · Click to Loupe'}
                       </span>
                       {uvActive && hotspot && (
                         <span className="px-2 py-0.5 bg-[#151320]/88 border border-[#8A7DB0]/40 text-[10px] font-mono-terminal uppercase tracking-wider text-[#DCD6F2]">
@@ -442,12 +526,18 @@ export const EvidenceDesk: React.FC = () => {
                             : 'Sweep Photo'}
                         </span>
                       )}
+                      {loupeActive && !uvActive && !cursorPos.inside && (
+                        <span className="px-2 py-0.5 bg-[#191511]/90 border border-[#B8935A]/45 text-[10px] font-mono-terminal uppercase tracking-wider text-[#D9CEB2]">
+                          Sweep Photo
+                        </span>
+                      )}
                     </div>
 
                     {/* Top-Right Magnify Button */}
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation();
                         audioEngine.playSfx('click');
                         setLightboxZoomed(false);
                         setLightboxOpen(true);

@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bell, X } from 'lucide-react';
 import { useGameStore } from './engine/store';
+import { audioEngine } from './engine/audioEngine';
+import { ActiveView } from './engine/types';
 import { AtmosphereCanvas } from './components/AtmosphereCanvas';
 import { MainMenu } from './components/MainMenu';
 import { PrologueIntro } from './components/PrologueIntro';
@@ -21,25 +22,46 @@ import { IncomingCallOverlay } from './components/IncomingCallOverlay';
 import { CaseDossierModal } from './components/CaseDossierModal';
 import { SaveLoadModal } from './components/SaveLoadModal';
 
+const ZOOMED_TOOL_VIEWS = new Set<ActiveView>([
+  'adam_phone',
+  'zoey_phone',
+  'scene',
+  'evidence',
+  'board',
+  'browser',
+  'audio',
+]);
+
 export const App: React.FC = () => {
-  const {
-    screen,
-    activeView,
-    notifications,
-    dismissNotification,
-    setActiveView,
-    tickPlaytime,
-  } = useGameStore();
+  const { screen, activeView, tickPlaytime } = useGameStore();
 
   useEffect(() => {
     const id = window.setInterval(() => tickPlaytime(), 1000);
     return () => clearInterval(id);
   }, [tickPlaytime]);
 
-  // Global keyboard shortcuts (Escape closes overlays, M mute, J dossier, N field notebook)
+  // Unlock Web Audio gracefully on first user gesture so ambient rain starts seamlessly
+  useEffect(() => {
+    const unlockOnce = () => {
+      audioEngine.unlock();
+    };
+    window.addEventListener('pointerdown', unlockOnce, { once: true, passive: true });
+    return () => window.removeEventListener('pointerdown', unlockOnce);
+  }, []);
+
+  // Sync procedural rain acoustics smoothly between outdoor exposure and indoor office window
+  useEffect(() => {
+    const isOutdoor =
+      screen === 'menu' ||
+      screen === 'ending' ||
+      (screen === 'playing' && (activeView === 'prologue' || activeView === 'scene'));
+    audioEngine.setRainAmbienceMode(isOutdoor ? 'outdoor' : 'indoor');
+  }, [screen, activeView]);
+
+  // Global keyboard shortcuts (Escape closes overlays or returns to desk, M mute, J dossier, N notebook)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
 
       const target = e.target as HTMLElement | null;
       if (
@@ -57,27 +79,52 @@ export const App: React.FC = () => {
       if (e.key === 'Escape') {
         if (st.activeActBanner !== null) {
           e.preventDefault();
+          audioEngine.playSfx('click');
           st.dismissActBanner();
+          return;
+        }
+        if (st.showConfrontationModal) {
+          e.preventDefault();
+          audioEngine.playSfx('click');
+          st.setShowConfrontationModal(false);
           return;
         }
         if (st.showSaveModal) {
           e.preventDefault();
+          audioEngine.playSfx('click');
           st.setShowSaveModal(false);
           return;
         }
         if (st.showDossierModal) {
           e.preventDefault();
+          audioEngine.playSfx('paper');
           st.closeDossier();
           return;
         }
         if (st.showRecap) {
           e.preventDefault();
+          audioEngine.playSfx('paper');
           st.setShowRecap(false);
           return;
         }
         if (st.showNotebookDrawer) {
           e.preventDefault();
+          audioEngine.playSfx('paper');
           st.setShowNotebookDrawer(false);
+          return;
+        }
+        if (
+          st.screen === 'playing' &&
+          st.activeIncomingCall === null &&
+          ZOOMED_TOOL_VIEWS.has(st.activeView)
+        ) {
+          e.preventDefault();
+          const returningFromPaperView =
+            st.activeView === 'evidence' || st.activeView === 'board';
+          st.returnToDesk();
+          if (returningFromPaperView) {
+            audioEngine.playSfx('paper');
+          }
           return;
         }
         return;
@@ -103,6 +150,7 @@ export const App: React.FC = () => {
 
       if (lower === 'j') {
         e.preventDefault();
+        audioEngine.playSfx('paper');
         if (st.showDossierModal) {
           st.closeDossier();
         } else {
@@ -113,6 +161,7 @@ export const App: React.FC = () => {
 
       if (lower === 'n' && !st.showDossierModal) {
         e.preventDefault();
+        audioEngine.playSfx('paper');
         st.setShowNotebookDrawer(!st.showNotebookDrawer);
       }
     };
@@ -190,50 +239,6 @@ export const App: React.FC = () => {
       <SaveLoadModal />
       <RecapModal />
       <FinalConfrontationModal />
-
-      {/* Grounded Noir Case Notifications */}
-      <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm pointer-events-none">
-        <AnimatePresence>
-          {notifications.map((n) => (
-            <motion.div
-              key={n.id}
-              initial={{ opacity: 0, x: 28 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 24 }}
-              transition={{ duration: 0.22, ease: 'easeOut' }}
-              className="pointer-events-auto rounded-sm bg-[#141518]/96 backdrop-blur-md border border-[#EAE4D9]/15 border-l-2 border-l-[#B8935A] shadow-[0_18px_42px_rgba(0,0,0,0.72)] p-4 flex items-start gap-3"
-            >
-              <Bell className="w-4 h-4 text-[#B8935A] shrink-0 mt-0.5" />
-              <div className="flex-1 min-w-0">
-                <div className="font-serif-noir text-xs font-bold text-[#EAE4D9] tracking-wide">
-                  {n.title}
-                </div>
-                <p className="text-[11px] text-[#A39B8F] leading-relaxed mt-1">{n.body}</p>
-                {n.tab && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveView(n.tab!);
-                      dismissNotification(n.id);
-                    }}
-                    className="mt-2 text-[11px] font-medium text-[#B8935A] hover:text-[#EAE4D9] underline underline-offset-4 decoration-[#9A7843]/70 cursor-pointer transition"
-                  >
-                    Inspect Lead →
-                  </button>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => dismissNotification(n.id)}
-                className="text-[#6E685F] hover:text-[#EAE4D9] cursor-pointer transition"
-                aria-label="Dismiss Notification"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
     </div>
   );
 };

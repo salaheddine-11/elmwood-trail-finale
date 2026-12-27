@@ -15,9 +15,9 @@ export const RECAP_SLIDES: RecapSlide[] = [
     date: 'December 23, 2022 → Early 2023',
     image: './assets/images/scenes/main_menu.jpg',
     lines: [
-      'Eighteen-year-old Zoey Leonard vanished after leaving a secluded party in Riverstone. Police brushed it off as a runaway.',
-      'Weeks later, washed-up detective Adam Lane received Zoey’s phone in a box—and a threat from an Unknown number who knew Adam’s darkest secret: a name from his past, Victoria.',
-      'Inside Zoey’s phone lay fractured friendships, cryptic red envelopes, and a second package containing a bloodied bicycle handlebar—whose DNA (2X4L81) did not match Zoey or anyone on file.',
+      'Eighteen-year-old Zoey Leonard vanished after slipping out of a secluded woods party thrown by wealthy Riverstone High senior Kyle and his circle—Betty and Brad. Police wrote her off as a runaway.',
+      'Weeks later, disgraced former ADA detective Adam Lane received Zoey’s cracked phone in an unmarked box—and a chilling threat from an Unknown number who knew the one name Adam buried eleven years ago: Victoria Cooper.',
+      'Inside Zoey’s phone lay fractured ties with her best friend Lily, a warning call from classmate Rajan, and a second grim package: a bloodied bicycle handlebar whose DNA (2X4L81) matched nobody in adult registries.',
     ],
   },
   {
@@ -27,9 +27,9 @@ export const RECAP_SLIDES: RecapSlide[] = [
     date: 'February 2023',
     image: './assets/images/evidence/magazine_cutouts.jpg',
     lines: [
-      'Adam uncovered Vault8—an eerie underground game of riddles, surveillance, and White & Black Rose symbolism that had ensnared Zoey before she disappeared.',
-      'Clues led deep into Elmwood Forest to Lily’s childhood treehouse, where Morse code spelled "LIES" and four hidden Riverstone High magazines waited in the dark.',
-      'Zoey’s friend Kevin risked everything to follow coordinates from her phone to a cave and a windowless house—finding Unknown’s burner phone full of Zoey’s photos before being chased and left in a coma.',
+      'Digging deeper, Adam uncovered Vault8—an eerie underground web of riddles, surveillance, and White & Black Rose symbolism that had ensnared Zoey before she vanished, while an anonymous hacker called crossbar_36 fed Adam encrypted leads.',
+      'The trail cut deep into Elmwood Forest to Lily’s childhood treehouse, where blinking Morse code spelled "LIES" and four marked Riverstone High magazines waited hidden in the dark.',
+      'Zoey’s friend Kevin followed coordinates from her phone to a cave and a windowless house—discovering Unknown’s burner phone filled with Zoey’s photos before being pursued in the woods and left in a coma.',
     ],
   },
   {
@@ -39,9 +39,9 @@ export const RECAP_SLIDES: RecapSlide[] = [
     date: 'February 17–26, 2023',
     image: './assets/images/evidence/bracelet_map.jpg',
     lines: [
-      'A recovered recording proved Riverstone newcomer Valeria Alvarez was the Vault8 host who sent Zoey the coordinates 1.1 North, 52.2 West.',
-      'As Adam dug into Damon Reeves, Mr. Davis’s stonewalling, and his own haunted ADA flashbacks with Maxwell and rookie Brian Cooper, his wife Amanda abruptly took their son Jim and left.',
-      'During an office blackout, an intruder leaving a crutch behind stole Adam’s Marked Locations map and Zoey’s friendship bracelet. Calling himself "Max", he guided Adam by phone straight to the bracelet’s GPS signal...',
+      'A recovered voice recording exposed Riverstone newcomer Valeria Alvarez as the Vault8 host who sent Zoey the coordinates 1.1 North, 52.2 West—while Brad spiraled with guilt and mailed Zoey’s friendship bracelet straight to Adam’s desk.',
+      'As Adam pressed into Damon Reeves’s disappearance, counselor Mr. Davis’s quiet interference, and his own haunted ADA past beside Director Maxwell and vanished rookie partner Brian Cooper, Adam’s wife Amanda abruptly took their son Jim and fled.',
+      'During a sudden office blackout, an intruder leaving a single crutch behind stole Adam’s Marked Locations map and Zoey’s bracelet. Calling from a distorted burner line as "Max", he guided Adam through the storm toward the bracelet’s live GPS ping…',
     ],
   },
   {
@@ -51,9 +51,9 @@ export const RECAP_SLIDES: RecapSlide[] = [
     date: 'February 26, 2023 — 11:48 PM',
     image: './assets/images/scenes/kyle_mansion.jpg',
     lines: [
-      'The GPS beacon led Adam straight through the rain to Kyle’s hillside mansion.',
-      'Before Adam could step out of his car, Lily emerged from the soaked treeline, eyes wide in the headlights: "I know what they did to her, Adam."',
-      'Episode 4 picks up right here. Every lie in Riverstone ends tonight.',
+      'The GPS beacon led Adam up North Ridge Road in pouring midnight rain, stopping dead outside the wrought-iron gates of Kyle’s hillside mansion.',
+      'Before Adam could step out of his car, Lily emerged from the rain-soaked pine treeline, eyes wide in the headlights: "I know what they did to her, Adam."',
+      'Episode 4 picks up in this exact heartbeat. Every cover-up in Riverstone—and every promise Adam Lane ever broke—surfaces before dawn.',
     ],
   },
 ];

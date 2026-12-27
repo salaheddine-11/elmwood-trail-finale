@@ -276,11 +276,24 @@ export const useGameStore = create<GameStore>((set, get) => {
     node.messages.forEach((msg, idx) => {
       const wait = idx === 0 && msg.sender === 'adam' ? 50 : speedDelay * (idx + 1);
       scheduleTimeout(() => {
+        const linkedEvidence = msg.attachmentId
+          ? EVIDENCE_ITEMS.find((e) => e.id === msg.attachmentId)
+          : undefined;
+        const resolvedMsg: ChatMessageItem = linkedEvidence
+          ? {
+              ...msg,
+              image: linkedEvidence.image ?? msg.image,
+              attachmentImage: linkedEvidence.image ?? msg.attachmentImage ?? msg.image,
+              attachmentTitle: msg.attachmentTitle ?? linkedEvidence.title,
+              attachmentId: linkedEvidence.id,
+            }
+          : msg;
+
         set((s) => {
           const existing = s.chatLogs[threadId] || [];
-          if (existing.some((m) => m.id === msg.id)) return s;
-          audioEngine.playSfx(msg.sender === 'adam' ? 'message_out' : 'message_in');
-          const nextLogs = { ...s.chatLogs, [threadId]: [...existing, msg] };
+          if (existing.some((m) => m.id === resolvedMsg.id)) return s;
+          audioEngine.playSfx(resolvedMsg.sender === 'adam' ? 'message_out' : 'message_in');
+          const nextLogs = { ...s.chatLogs, [threadId]: [...existing, resolvedMsg] };
           const isLast = idx === node.messages.length - 1;
           return {
             chatLogs: nextLogs,
@@ -415,7 +428,11 @@ export const useGameStore = create<GameStore>((set, get) => {
         audioEngine.setRainAudio(get().rainEnabled);
       }
       if (screen === 'ending') audioEngine.setMood('epilogue');
-      set({ screen, showNotebookDrawer: false });
+      set((s) => ({
+        screen,
+        showNotebookDrawer: false,
+        activeEnding: screen === 'playing' ? null : s.activeEnding,
+      }));
     },
 
     setActiveView: (rawView) => {
@@ -728,12 +745,17 @@ export const useGameStore = create<GameStore>((set, get) => {
         boardPositions: { ...defaults.boardPositions, ...(payload.state.boardPositions || {}) },
       };
 
-      const prologueDone = merged.prologueCompleted ?? true;
+      const prologueDone = payload.state.prologueCompleted ?? true;
       const targetView: ActiveView = merged.activeEnding
         ? 'desk_hub'
         : prologueDone
           ? 'desk_hub'
           : 'prologue';
+      const restoredSceneId = merged.flags.deduced_harbor_location
+        ? 'scene_harbor_pump'
+        : merged.flags.vault8_terminal_cracked
+          ? 'scene_ada_flashback'
+          : 'scene_boathouse';
 
       audioEngine.setMood(merged.activeEnding ? 'epilogue' : 'investigation');
       audioEngine.setRainAudio(get().rainEnabled);
@@ -745,6 +767,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         screen: merged.activeEnding ? 'ending' : 'playing',
         activeView: targetView,
         activeTab: targetView,
+        activeSceneId: restoredSceneId,
         typingThreads: [],
         showConfrontationModal: false,
         showDossierModal: false,
@@ -753,6 +776,9 @@ export const useGameStore = create<GameStore>((set, get) => {
         activeActBanner: null,
         activeIncomingCall: null,
       });
+      if (!merged.activeEnding && prologueDone) {
+        evaluateActTriggers();
+      }
       return true;
     },
 
@@ -824,6 +850,103 @@ export const useGameStore = create<GameStore>((set, get) => {
           return { trust: nextTrust };
         });
       }
+
+      const thread = CHAT_THREADS.find((t) => t.id === threadId);
+      const nextNode = thread?.nodes[choice.nextNodeId];
+      if (nextNode && nextNode.messages[0]?.sender !== 'adam') {
+        const existingMsgs = get().chatLogs[threadId] || [];
+        const lastTs = existingMsgs[existingMsgs.length - 1]?.timestamp ?? '12:00 AM';
+        const choiceMsgId = `choice_${threadId}_${choice.id}`;
+        const outgoingChoiceMsg: ChatMessageItem = {
+          id: choiceMsgId,
+          sender: 'adam',
+          text: choice.label,
+          timestamp: lastTs,
+        };
+        set((s) => {
+          const cur = s.chatLogs[threadId] || [];
+          if (cur.some((m) => m.id === choiceMsgId)) return s;
+          return {
+            chatLogs: {
+              ...s.chatLogs,
+              [threadId]: [...cur, outgoingChoiceMsg],
+            },
+          };
+        });
+      }
+
+      // Log choice-reactive Field Notebook observations reflecting Adam's approach
+      const choiceJournalMap: Record<
+        string,
+        { title: string; detail: string; tag: 'lead' | 'confession' | 'identity' | 'clue' }
+      > = {
+        c_lily_trust: {
+          title: 'Boathouse Approach: Backed Lily',
+          detail:
+            'You chose to move in beside Lily rather than interrogate her in the rain. Whatever Betty planted between them, Lily is risking her neck for Zoey tonight.',
+          tag: 'lead',
+        },
+        c_lily_cautious: {
+          title: 'Boathouse Approach: Tested Lily’s Story',
+          detail:
+            'You pressed Lily on how she beat you to Kyle’s gates. She held her ground—staking out the dock since ten—and pushed you to verify the boathouse yourself.',
+          tag: 'lead',
+        },
+        c_kb_press_zoey: {
+          title: 'Interrogation: Hammered Kyle & Betty’s Motive',
+          detail:
+            'You drove straight at the heart of December 23—calling out the party trap they staged to bury Noah Sawyer’s crash.',
+          tag: 'confession',
+        },
+        c_kb_ask_after: {
+          title: 'Interrogation: Pushed for Zoey’s Fate',
+          detail:
+            'With the alibi broken, you cut through the panic and demanded the one answer that matters: whether Kyle or Betty laid a hand on Zoey.',
+          tag: 'confession',
+        },
+        c_raj_ally: {
+          title: 'Alliance: Earned Rajan’s Full Trust',
+          detail:
+            'Instead of threatening charges over the proxy bounce, you acknowledged the risk Rajan took to protect Zoey. He opened Vault8’s final root gate without hesitation.',
+          tag: 'identity',
+        },
+        c_raj_strict: {
+          title: 'Leverage: Pressed Rajan for Vault8 Access',
+          detail:
+            'You kept the pressure on crossbar_36 until Rajan dropped the theatrics and handed over the vault8.com/rose root endpoint.',
+          tag: 'identity',
+        },
+        c_ama_promise: {
+          title: 'Amanda’s Call: Swore to Break Maxwell’s Hold',
+          detail:
+            'You told Amanda the silence ends tonight—no second bargain with Maxwell, no more ghosts at your kitchen table. She’s keeping Jim safe upstate until dawn.',
+          tag: 'lead',
+        },
+        c_ama_protect: {
+          title: 'Amanda’s Call: Prioritized Jim’s Safety First',
+          detail:
+            'You told Amanda to keep every door bolted until sunrise while you finish this with Maxwell yourself. She made you promise not to let Brian burn to ash either.',
+          tag: 'lead',
+        },
+        c_dm_trust: {
+          title: 'Damon Reeves: Shared the Truth About Brian',
+          detail:
+            'You laid your cards down and told Damon that Unknown is your former ADA partner, not your accomplice. Hearing the truth broke his distrust—he sent the full tunnel overlay.',
+          tag: 'identity',
+        },
+        c_dm_firm: {
+          title: 'Damon Reeves: Talked Him Off the Ledge',
+          detail:
+            'You told Damon straight that hobbling into Pier 4 on a fractured leg would get them both killed. He swallowed his pride and sent the stolen harbor map.',
+          tag: 'identity',
+        },
+      };
+
+      const mappedEntry = choiceJournalMap[choice.id];
+      if (mappedEntry) {
+        get().addJournalEntry(mappedEntry);
+      }
+
       if (choice.setFlags) {
         Object.entries(choice.setFlags).forEach(([k, v]) => get().setFlag(k, v));
       }
@@ -844,10 +967,39 @@ export const useGameStore = create<GameStore>((set, get) => {
 
       if (evidenceId === node.confrontation.expectedEvidenceId) {
         audioEngine.playSfx('unlock');
+
+        const ev = EVIDENCE_ITEMS.find((e) => e.id === evidenceId);
+        if (ev) {
+          const existingMsgs = get().chatLogs[threadId] || [];
+          const lastTs = existingMsgs[existingMsgs.length - 1]?.timestamp ?? '12:08 AM';
+          const evMsgId = `ev_sent_${threadId}_${evidenceId}`;
+          const attachmentMsg: ChatMessageItem = {
+            id: evMsgId,
+            sender: 'adam',
+            text: `Exhibit attached — ${ev.title}`,
+            timestamp: lastTs,
+            image: ev.image,
+            attachmentImage: ev.image,
+            attachmentTitle: ev.title,
+            attachmentId: ev.id,
+          };
+          set((s) => {
+            const cur = s.chatLogs[threadId] || [];
+            if (cur.some((m) => m.id === evMsgId)) return s;
+            return {
+              chatLogs: {
+                ...s.chatLogs,
+                [threadId]: [...cur, attachmentMsg],
+              },
+            };
+          });
+        }
+
         if (node.confrontation.setFlags) {
           Object.entries(node.confrontation.setFlags).forEach(([k, v]) => get().setFlag(k, v));
         }
         applyNodeEntry(threadId, node.confrontation.successNodeId);
+        scheduleTimeout(() => evaluateActTriggers(), 900);
         return { ok: true, message: 'CONTRADICTION SHATTERED!' };
       } else {
         audioEngine.playSfx('alert');
@@ -864,11 +1016,22 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     markUvInspected: (evidenceId) => {
+      const already = get().inspectedUvIds.includes(evidenceId);
       set((s) => {
         if (s.inspectedUvIds.includes(evidenceId)) return s;
         audioEngine.playSfx('unlock');
         return { inspectedUvIds: [...s.inspectedUvIds, evidenceId] };
       });
+      if (!already) {
+        const ev = EVIDENCE_ITEMS.find((e) => e.id === evidenceId);
+        if (ev?.uvSecret) {
+          get().addJournalEntry({
+            title: `UV Forensic Trace: ${ev.title}`,
+            detail: ev.uvSecret,
+            tag: evidenceId === 'ev_victoria_file' ? 'confession' : 'clue',
+          });
+        }
+      }
       get().saveToSlot('autosave');
     },
 
@@ -960,7 +1123,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         return {
           ok: false,
           title: 'No Direct Link',
-          text: 'Those two exhibits don’t form a direct deduction yet. Check your active lead or scan exhibits under UV light on your Desk.',
+          text: 'Those two exhibits don’t form a direct deduction yet. Check your Field Notebook or inspect exhibits under the UV torch in your Evidence Folder.',
         };
       }
       if (get().solvedConnections.includes(match.id)) {
@@ -974,20 +1137,42 @@ export const useGameStore = create<GameStore>((set, get) => {
       get().addJournalEntry({
         title: match.deductionTitle,
         detail: match.deductionText,
-        tag: 'clue',
+        tag: match.id === 'conn_unknown_identity' || match.id === 'conn_crossbar_identity' ? 'identity' : 'clue',
       });
       get().setFlag(match.unlockFlag, true);
-      get().pushNotification(`BREAKTHROUGH: ${match.deductionTitle}`, match.deductionText, 'adam_phone');
+      get().pushNotification(
+        `BREAKTHROUGH: ${match.deductionTitle}`,
+        match.deductionText,
+        match.id === 'conn_harbor_location' ? 'scene' : 'adam_phone'
+      );
       get().saveToSlot('autosave');
       return { ok: true, title: match.deductionTitle, text: match.deductionText };
     },
 
     solveAudioFrequency: (recordingId, flag, unlockEvidence) => {
-      if (!get().solvedAudioClues.includes(recordingId)) {
+      const isNew = !get().solvedAudioClues.includes(recordingId);
+      if (isNew) {
         audioEngine.playSfx('unlock');
         set((s) => ({ solvedAudioClues: [...s.solvedAudioClues, recordingId] }));
       }
       if (unlockEvidence) get().unlockEvidence(unlockEvidence);
+      if (isNew) {
+        if (flag === 'audio_clue_harbor_hum') {
+          get().addJournalEntry({
+            title: 'Tape Analysis: 1.8 kHz Harbor Pump Hum',
+            detail:
+              'Stripping line static from Rajan’s Dec 23 tape isolated an industrial water pump, the East Harbor six-second foghorn, and a whisper naming Pier Four’s sublevel.',
+            tag: 'clue',
+          });
+        } else if (flag === 'audio_clue_override_code') {
+          get().addJournalEntry({
+            title: 'Tape Analysis: Brian’s Override Code (1012)',
+            detail:
+              'Buried in the low end of Amanda’s voicemail, Brian spliced a two-second carrier whisper: the Pier 4 bulkhead opens on October 12—1012, the day Victoria drowned.',
+            tag: 'clue',
+          });
+        }
+      }
       get().setFlag(flag, true);
       get().saveToSlot('autosave');
     },
@@ -1017,9 +1202,29 @@ export const useGameStore = create<GameStore>((set, get) => {
         audioEngine.playSfx('act_sting');
       }
 
-      // Trigger Live Incoming Call Ring Overlay on key story milestones!
+      // Log milestone noir Field Notebook entries & trigger Live Incoming Calls
       if (!hadFlag && value === true) {
-        if (key === 'vault8_terminal_cracked') {
+        if (key === 'read_diary_11') {
+          get().addJournalEntry({
+            title: 'Zoey’s Diary — Page 11 Unlocked (NOAH)',
+            detail:
+              'Zoey confirmed Brad drove the car that hit foster student Noah Sawyer with Betty in the passenger seat, and that she swapped friendship bracelets with Lily before going to Kyle’s party.',
+            tag: 'clue',
+          });
+        } else if (key === 'read_diary_12') {
+          get().addJournalEntry({
+            title: 'Zoey’s Diary — Page 12 Unlocked (WHITE)',
+            detail:
+              'Written minutes before Zoey vanished on Elmwood Trail: Betty and Brad staged the spilled drink, Valeria called with Vault8 coordinates, and Zoey left her trail inside Lily’s treehouse magazines.',
+            tag: 'clue',
+          });
+        } else if (key === 'vault8_terminal_cracked') {
+          get().addJournalEntry({
+            title: 'Vault8 Rose Gate Breached',
+            detail:
+              'Entered WHITE and 2012 inside vault8.com/rose. The server was registered fourteen days after Victoria Cooper drowned, signed with admin initials B.C. Valeria Alvarez is calling on an encrypted line.',
+            tag: 'lead',
+          });
           scheduleTimeout(() => {
             audioEngine.startRingtone();
             set({

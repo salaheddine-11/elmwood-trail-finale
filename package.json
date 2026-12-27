@@ -1,6 +1,6 @@
 {
   "name": "elmwood-trail-finale",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "An Elmwood Trail: Episode 4 — Shadows of Riverstone (Private Fan Finale PC Edition)",
   "author": "Salaheddine",
   "main": "electron/main.cjs",
@@ -49,11 +49,15 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "build/icon.png"

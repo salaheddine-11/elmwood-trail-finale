@@ -54,7 +54,7 @@ export const INTERACTIVE_SCENES: InteractiveScene[] = [
     ],
     completionFlag: 'boathouse_completed',
     completionText:
-      'You snap forensic photos of Brad’s wrecked sedan and Mr. Davis’s receipt. Connect the Bloodied Handlebar with Brad’s Sedan on your Suspect Board—then corner Kyle & Betty in chat!',
+      'You photograph Brad’s wrecked sedan and Mr. Davis’s silence receipt before Kyle’s porch lights flare. This paint matches the bloodied handlebar from Elmwood Road—pin both exhibits on your Suspect Corkboard back at the desk, then corner Kyle & Betty.',
   },
   {
     id: 'scene_ada_flashback',
@@ -104,7 +104,7 @@ export const INTERACTIVE_SCENES: InteractiveScene[] = [
     ],
     completionFlag: 'ada_flashback_completed',
     completionText:
-      'Everything clicks into terrifying focus. Connect the Vault8 Manifesto with Victoria’s ADA File on your Suspect Board to unmask Unknown!',
+      'Eleven years of fog burn away in an instant. Back at your desk, pin the Vault8 Manifesto beside Victoria Cooper’s ADA file on the Suspect Corkboard—those B.C. initials belong to only one man.',
   },
   {
     id: 'scene_harbor_pump',
@@ -157,6 +157,6 @@ export const INTERACTIVE_SCENES: InteractiveScene[] = [
     ],
     completionFlag: 'harbor_scene_completed',
     completionText:
-      'Brian Cooper is standing on the catwalk above you with his finger over the broadcast kill-switch. Open the Final Confrontation to decide the fate of Zoey, Brian, and Riverstone!',
+      'Bootsteps ring across the wet iron catwalk. Brian Cooper steps out of the crimson mist above you, thumb poised over the broadcast kill-switch. Step forward to face your former partner—and decide the fate of Zoey, Brian, and Riverstone.',
   },
 ];

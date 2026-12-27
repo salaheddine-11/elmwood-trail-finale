@@ -18,6 +18,7 @@ import {
   Image as ImageIcon,
   Lock,
   MapPin,
+  Maximize2,
   MessageCircle,
   Package,
   Paperclip,
@@ -27,13 +28,15 @@ import {
   StickyNote,
   Wifi,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { useGameStore } from '../engine/store';
 import { CHAT_THREADS, ZOEY_DIARY_PAGES } from '../data/chatsData';
 import { ZOEY_GALLERY_PHOTOS, ZOEY_NOTES } from '../data/zoeyPhoneData';
 import { EVIDENCE_ITEMS } from '../data/evidenceData';
 import { CHARACTERS, getCharacterDisplay } from '../data/characters';
-import { ChatThreadConfig, EvidenceItem, ZoeyPhotoItem } from '../engine/types';
+import { ChatChoice, ChatThreadConfig, EvidenceItem, ZoeyPhotoItem } from '../engine/types';
 import { CharacterAvatar } from './CharacterAvatar';
 import { audioEngine } from '../engine/audioEngine';
 
@@ -207,6 +210,14 @@ export const PhoneDevice: React.FC = () => {
   const [adamScreen, setAdamScreen] = useState<'list' | 'thread'>('thread');
   const [zoeyTab, setZoeyTab] = useState<ZoeyAppTab>('chats');
   const [selectedGalleryPhoto, setSelectedGalleryPhoto] = useState<ZoeyPhotoItem | null>(null);
+  const [galleryLightboxPhoto, setGalleryLightboxPhoto] = useState<ZoeyPhotoItem | null>(null);
+  const [chatPhotoLightbox, setChatPhotoLightbox] = useState<{
+    src: string;
+    title: string;
+    timestamp?: string;
+    caption?: string;
+  } | null>(null);
+  const [lightboxZoomed, setLightboxZoomed] = useState(false);
   const [diaryInputs, setDiaryInputs] = useState<Record<string, string>>({});
   const [diaryErrors, setDiaryErrors] = useState<Record<string, string>>({});
   const [diaryHintsOpen, setDiaryHintsOpen] = useState<Record<string, boolean>>({});
@@ -288,6 +299,39 @@ export const PhoneDevice: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [acceptedToast]);
 
+  // Capture-phase Escape & Arrow navigation for Photo Lightboxes
+  useEffect(() => {
+    if (!galleryLightboxPhoto && !chatPhotoLightbox) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        audioEngine.playSfx('click');
+        setGalleryLightboxPhoto(null);
+        setChatPhotoLightbox(null);
+        setLightboxZoomed(false);
+        return;
+      }
+      if (galleryLightboxPhoto && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        e.preventDefault();
+        const curIdx = ZOEY_GALLERY_PHOTOS.findIndex((p) => p.id === galleryLightboxPhoto.id);
+        if (curIdx < 0) return;
+        const nextIdx =
+          e.key === 'ArrowRight'
+            ? (curIdx + 1) % ZOEY_GALLERY_PHOTOS.length
+            : (curIdx - 1 + ZOEY_GALLERY_PHOTOS.length) % ZOEY_GALLERY_PHOTOS.length;
+        const nextPhoto = ZOEY_GALLERY_PHOTOS[nextIdx];
+        audioEngine.playSfx('click');
+        markZoeyPhotoInspected(nextPhoto.id);
+        setSelectedGalleryPhoto(nextPhoto);
+        setGalleryLightboxPhoto(nextPhoto);
+        setLightboxZoomed(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
+  }, [galleryLightboxPhoto, chatPhotoLightbox, markZoeyPhotoInspected]);
+
   const handleSelectAdamThread = (threadId: string) => {
     setProofError(null);
     setAcceptedToast(null);
@@ -295,10 +339,17 @@ export const PhoneDevice: React.FC = () => {
     setAdamScreen('thread');
   };
 
+  const handleChooseOption = (choice: ChatChoice) => {
+    if (!currentAdamThread) return;
+    audioEngine.playSfx('send');
+    chooseChatOption(currentAdamThread.id, choice);
+  };
+
   const handleUnlockDiary = (pageId: string, expected: string, flag?: string) => {
     const val = (diaryInputs[pageId] || '').trim().toUpperCase();
     if (val === expected.toUpperCase()) {
       audioEngine.playSfx('unlock');
+      audioEngine.playSfx('paper');
       if (flag) setFlag(flag, true);
       setDiaryErrors((e) => ({ ...e, [pageId]: '' }));
     } else {
@@ -317,12 +368,15 @@ export const PhoneDevice: React.FC = () => {
     audioEngine.playSfx(alreadyInspected ? 'click' : 'evidence');
     markZoeyPhotoInspected(photo.id);
     setSelectedGalleryPhoto(photo);
+    setLightboxZoomed(false);
+    setGalleryLightboxPhoto(photo);
   };
 
   const handlePresentProof = (ev: EvidenceItem) => {
     if (!currentAdamThread) return;
     const res = presentEvidenceInChat(currentAdamThread.id, ev.id);
     if (res.ok) {
+      audioEngine.playSfx('send');
       setProofError(null);
       setEvidencePickerOpen(false);
       setAcceptedToast({
@@ -574,6 +628,8 @@ export const PhoneDevice: React.FC = () => {
                 const nextMsg = adamMessages[idx + 1];
                 const sameAsPrev = prevMsg?.sender === msg.sender;
                 const sameAsNext = nextMsg?.sender === msg.sender;
+                const photoSrc = msg.attachmentImage ?? msg.image;
+                const photoTitle = msg.attachmentTitle ?? 'Attached Exhibit Photo';
 
                 return (
                   <motion.div
@@ -586,23 +642,57 @@ export const PhoneDevice: React.FC = () => {
                     }`}
                   >
                     <div
-                      className={`max-w-[82%] px-3.5 py-2 text-[13px] leading-[1.48] text-[#EAE4D9] ${
+                      className={`max-w-[82%] ${
+                        photoSrc ? 'p-1.5' : 'px-3.5 py-2'
+                      } text-[13px] leading-[1.48] text-[#EAE4D9] ${
                         isAdam
                           ? 'bg-[#2B4C7E] rounded-[18px] rounded-br-[5px]'
                           : 'bg-[#222428] rounded-[18px] rounded-bl-[5px]'
                       }`}
                     >
-                      {msg.image && (
-                        <div className="mb-2 -mx-1 rounded-xl overflow-hidden border border-white/10">
-                          <ResilientPhoto
-                            src={msg.image}
-                            alt="Attached evidence"
-                            fallbackLabel="Attached Exhibit"
-                            className="w-full max-w-[240px] h-36 object-cover"
-                          />
-                        </div>
+                      {photoSrc && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            audioEngine.playSfx('click');
+                            setLightboxZoomed(false);
+                            setChatPhotoLightbox({
+                              src: photoSrc,
+                              title: photoTitle,
+                              timestamp: msg.timestamp,
+                              caption: msg.text,
+                            });
+                          }}
+                          className="group relative block w-full min-w-[210px] max-w-[252px] rounded-[13px] overflow-hidden border border-white/14 bg-[#0E0F11] text-left cursor-pointer focus:outline-none mb-1.5"
+                          title="Tap to inspect forensic photo fullscreen"
+                        >
+                          <div className="relative h-36 w-full overflow-hidden bg-[#0E0F11]">
+                            <ResilientPhoto
+                              src={photoSrc}
+                              alt={photoTitle}
+                              fallbackLabel={photoTitle}
+                              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0C0E]/75 via-transparent to-transparent pointer-events-none" />
+                            <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#0B0C0E]/80 border border-white/15 flex items-center justify-center text-[#EAE4D9] opacity-85 group-hover:opacity-100 transition-opacity">
+                              <Maximize2 className="w-3 h-3" />
+                            </span>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[#121316]/95 border-t border-white/[0.08] flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-medium text-[#EAE4D9] truncate">
+                              {photoTitle}
+                            </span>
+                            <span className="text-[9.5px] font-mono-terminal uppercase tracking-wider text-[#B8935A] shrink-0">
+                              View
+                            </span>
+                          </div>
+                        </button>
                       )}
-                      <p className="whitespace-pre-line">{msg.text}</p>
+                      {msg.text && (
+                        <p className={`whitespace-pre-line ${photoSrc ? 'px-2 pb-1 pt-0.5' : ''}`}>
+                          {msg.text}
+                        </p>
+                      )}
                     </div>
 
                     {(!sameAsNext || idx === adamMessages.length - 1) && (
@@ -739,7 +829,7 @@ export const PhoneDevice: React.FC = () => {
                     <button
                       key={ch.id}
                       type="button"
-                      onClick={() => chooseChatOption(currentAdamThread.id, ch)}
+                      onClick={() => handleChooseOption(ch)}
                       className="group w-full text-left px-3.5 py-2.5 rounded-xl bg-[#1C1D21] hover:bg-[#23252A] border border-white/[0.08] hover:border-[#B8935A]/45 text-[12.5px] text-[#EAE4D9] transition cursor-pointer flex items-center justify-between gap-3"
                     >
                       <span className="leading-snug">{ch.label}</span>
@@ -877,19 +967,61 @@ export const PhoneDevice: React.FC = () => {
                   {currentZoeyThread &&
                     (chatLogs[currentZoeyThread.id] || []).map((msg) => {
                       const isZoey = msg.sender === 'zoey';
+                      const photoSrc = msg.attachmentImage ?? msg.image;
+                      const photoTitle = msg.attachmentTitle ?? 'Recovered Attachment';
                       return (
                         <div
                           key={msg.id}
                           className={`flex flex-col ${isZoey ? 'items-end' : 'items-start'}`}
                         >
                           <div
-                            className={`max-w-[84%] px-3.5 py-2 text-[13px] leading-[1.48] text-[#EAE4D9] ${
+                            className={`max-w-[84%] ${
+                              photoSrc ? 'p-1.5' : 'px-3.5 py-2'
+                            } text-[13px] leading-[1.48] text-[#EAE4D9] ${
                               isZoey
                                 ? 'bg-[#4A3338] rounded-[18px] rounded-br-[5px]'
                                 : 'bg-[#222428] rounded-[18px] rounded-bl-[5px]'
                             }`}
                           >
-                            <p>{msg.text}</p>
+                            {photoSrc && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  audioEngine.playSfx('click');
+                                  setLightboxZoomed(false);
+                                  setChatPhotoLightbox({
+                                    src: photoSrc,
+                                    title: photoTitle,
+                                    timestamp: msg.timestamp,
+                                    caption: msg.text,
+                                  });
+                                }}
+                                className="group relative block w-full min-w-[200px] max-w-[244px] rounded-[13px] overflow-hidden border border-white/14 bg-[#0E0F11] text-left cursor-pointer focus:outline-none mb-1.5"
+                              >
+                                <div className="relative h-32 w-full overflow-hidden">
+                                  <ResilientPhoto
+                                    src={photoSrc}
+                                    alt={photoTitle}
+                                    fallbackLabel={photoTitle}
+                                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                                  />
+                                  <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#0B0C0E]/80 border border-white/15 flex items-center justify-center text-[#EAE4D9]">
+                                    <Maximize2 className="w-3 h-3" />
+                                  </span>
+                                </div>
+                                <div className="px-2.5 py-1.5 bg-[#121316]/95 border-t border-white/[0.08] flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-medium text-[#EAE4D9] truncate">
+                                    {photoTitle}
+                                  </span>
+                                  <span className="text-[9.5px] font-mono-terminal uppercase tracking-wider text-[#B8935A] shrink-0">
+                                    View
+                                  </span>
+                                </div>
+                              </button>
+                            )}
+                            {msg.text && (
+                              <p className={photoSrc ? 'px-2 pb-1 pt-0.5' : ''}>{msg.text}</p>
+                            )}
                           </div>
                           <span className="text-[10px] text-[#7A756D] tabular-nums mt-1 px-1">
                             {msg.timestamp}
@@ -933,20 +1065,42 @@ export const PhoneDevice: React.FC = () => {
                         <ChevronLeft className="w-4 h-4" />
                         <span>Photos</span>
                       </button>
-                      <span className="text-[11px] text-[#7A756D] tabular-nums">
-                        {selectedGalleryPhoto.date}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          audioEngine.playSfx('click');
+                          setLightboxZoomed(false);
+                          setGalleryLightboxPhoto(selectedGalleryPhoto);
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#B8935A] hover:text-[#EAE4D9] cursor-pointer transition"
+                      >
+                        <Maximize2 className="w-3 h-3" />
+                        <span>Lightbox</span>
+                      </button>
                     </div>
 
-                    {/* Clean Photographic View */}
-                    <div className="bg-[#0B0C0E]">
+                    {/* Clean Photographic View (Tap to Expand Lightbox) */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioEngine.playSfx('click');
+                        setLightboxZoomed(false);
+                        setGalleryLightboxPhoto(selectedGalleryPhoto);
+                      }}
+                      className="group relative block w-full bg-[#0B0C0E] cursor-pointer text-left focus:outline-none"
+                      title="Open full-screen photo lightbox"
+                    >
                       <ResilientPhoto
                         src={selectedGalleryPhoto.image}
                         alt={selectedGalleryPhoto.title}
                         fallbackLabel={selectedGalleryPhoto.title}
-                        className="w-full h-48 object-cover"
+                        className="w-full h-48 object-cover group-hover:brightness-105 transition"
                       />
-                    </div>
+                      <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-1 rounded bg-[#0B0C0E]/82 border border-white/15 text-[10px] font-mono-terminal uppercase tracking-wider text-[#EAE4D9]">
+                        <Maximize2 className="w-3 h-3 text-[#B8935A]" />
+                        Expand
+                      </span>
+                    </button>
 
                     {/* Grounded iOS Photo Info Sheet */}
                     <div className="p-4 space-y-3">
@@ -1231,9 +1385,10 @@ export const PhoneDevice: React.FC = () => {
                           type="text"
                           maxLength={expectedLen + 4}
                           value={diaryInputs[page.id] || ''}
-                          onChange={(e) =>
-                            setDiaryInputs((d) => ({ ...d, [page.id]: e.target.value }))
-                          }
+                          onChange={(e) => {
+                            audioEngine.playSfx('click');
+                            setDiaryInputs((d) => ({ ...d, [page.id]: e.target.value }));
+                          }}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
                               handleUnlockDiary(page.id, page.answer, page.unlockFlag);
@@ -1262,7 +1417,7 @@ export const PhoneDevice: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            audioEngine.playSfx('click');
+                            audioEngine.playSfx('paper');
                             setDiaryHintsOpen((h) => ({ ...h, [page.id]: !h[page.id] }));
                           }}
                           className="inline-flex items-center gap-1 text-[11px] text-[#7A756D] hover:text-[#A39B8F] transition cursor-pointer"
@@ -1325,7 +1480,7 @@ export const PhoneDevice: React.FC = () => {
                 key={tab.id}
                 type="button"
                 onClick={() => {
-                  audioEngine.playSfx('click');
+                  audioEngine.playSfx(tab.id === 'diary' || tab.id === 'notes' ? 'paper' : 'click');
                   setZoeyTab(tab.id);
                   if (tab.id !== 'gallery') setSelectedGalleryPhoto(null);
                 }}
@@ -1352,6 +1507,291 @@ export const PhoneDevice: React.FC = () => {
       </div>
     </div>
   );
+
+  // =========================================================================
+  // FULL-SCREEN PHOTO LIGHTBOXES (ZOEY GALLERY EXIF + CHAT MMS ATTACHMENTS)
+  // =========================================================================
+  const renderLightboxes = () => {
+    const galleryIdx = galleryLightboxPhoto
+      ? ZOEY_GALLERY_PHOTOS.findIndex((p) => p.id === galleryLightboxPhoto.id)
+      : -1;
+
+    const stepGalleryLightbox = (dir: -1 | 1) => {
+      if (galleryIdx < 0) return;
+      const nextIdx =
+        (galleryIdx + dir + ZOEY_GALLERY_PHOTOS.length) % ZOEY_GALLERY_PHOTOS.length;
+      const nextPhoto = ZOEY_GALLERY_PHOTOS[nextIdx];
+      audioEngine.playSfx('click');
+      markZoeyPhotoInspected(nextPhoto.id);
+      setSelectedGalleryPhoto(nextPhoto);
+      setGalleryLightboxPhoto(nextPhoto);
+      setLightboxZoomed(false);
+    };
+
+    return (
+      <AnimatePresence>
+        {/* Zoey's Camera Roll Full-Screen EXIF Photo Lightbox */}
+        {galleryLightboxPhoto && (
+          <motion.div
+            key="zoey-gallery-lightbox"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => {
+              audioEngine.playSfx('click');
+              setGalleryLightboxPhoto(null);
+              setLightboxZoomed(false);
+            }}
+            className="fixed inset-0 z-50 bg-[#0B0C0E]/96 backdrop-blur-sm flex flex-col p-5 md:p-7"
+          >
+            {/* Top Bar */}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center justify-between gap-4 pb-3.5 border-b border-white/10 shrink-0"
+            >
+              <div className="min-w-0">
+                <div className="text-[10px] font-mono-terminal uppercase tracking-[0.26em] text-[#B8935A]">
+                  Zoey’s Camera Roll · Exhibit #04 · Photo {galleryIdx + 1} of{' '}
+                  {ZOEY_GALLERY_PHOTOS.length}
+                </div>
+                <h4 className="font-serif-noir text-lg font-semibold text-[#EAE4D9] truncate mt-0.5">
+                  {galleryLightboxPhoto.title}
+                </h4>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => stepGalleryLightbox(-1)}
+                  className="p-2 rounded-sm bg-[#1C1D21] hover:bg-[#25272C] border border-white/12 text-[#A39B8F] hover:text-[#EAE4D9] cursor-pointer transition"
+                  aria-label="Previous photo"
+                  title="Previous photo (Left Arrow)"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stepGalleryLightbox(1)}
+                  className="p-2 rounded-sm bg-[#1C1D21] hover:bg-[#25272C] border border-white/12 text-[#A39B8F] hover:text-[#EAE4D9] cursor-pointer transition"
+                  aria-label="Next photo"
+                  title="Next photo (Right Arrow)"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playSfx('click');
+                    setLightboxZoomed((z) => !z);
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#1C1D21] hover:bg-[#25272C] border border-white/12 text-xs text-[#EAE4D9] cursor-pointer transition"
+                >
+                  {lightboxZoomed ? (
+                    <>
+                      <ZoomOut className="w-3.5 h-3.5 text-[#B8935A]" />
+                      <span>Fit</span>
+                    </>
+                  ) : (
+                    <>
+                      <ZoomIn className="w-3.5 h-3.5 text-[#B8935A]" />
+                      <span>1.5×</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playSfx('click');
+                    setGalleryLightboxPhoto(null);
+                    setLightboxZoomed(false);
+                  }}
+                  className="p-2 rounded-sm bg-[#1C1D21] hover:bg-[#2B2020] border border-white/12 text-[#A39B8F] hover:text-[#EAE4D9] cursor-pointer transition"
+                  aria-label="Close photo lightbox"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Main High-Res Photo + EXIF / Adam's Case Note Side Panel */}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-5 py-4 overflow-y-auto items-center"
+            >
+              <div className="lg:col-span-8 h-full flex items-center justify-center overflow-hidden rounded-[2px] border border-white/12 bg-[#07080A] shadow-[0_24px_64px_rgba(0,0,0,0.85)] p-2">
+                <img
+                  src={galleryLightboxPhoto.image}
+                  alt={galleryLightboxPhoto.title}
+                  onClick={() => {
+                    audioEngine.playSfx('click');
+                    setLightboxZoomed((z) => !z);
+                  }}
+                  className={`max-h-[66vh] w-auto object-contain transition-transform duration-300 ${
+                    lightboxZoomed ? 'scale-150 cursor-zoom-out' : 'scale-100 cursor-zoom-in'
+                  }`}
+                />
+              </div>
+
+              <div className="lg:col-span-4 space-y-3.5">
+                {/* Camera EXIF & GPS Strip */}
+                <div className="rounded-sm bg-[#141518] border border-white/10 divide-y divide-white/[0.07]">
+                  <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono-terminal uppercase tracking-[0.2em] text-[#B8935A]">
+                      EXIF Metadata
+                    </span>
+                    <span className="text-[11px] font-mono-terminal text-[#A39B8F] tabular-nums">
+                      {galleryLightboxPhoto.date}
+                    </span>
+                  </div>
+
+                  <div className="px-4 py-2.5 flex items-start gap-2.5">
+                    <Camera className="w-3.5 h-3.5 text-[#7A756D] shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <div className="text-[10px] text-[#7A756D]">Camera &amp; Lens</div>
+                      <div className="text-xs text-[#EAE4D9] mt-0.5">
+                        {galleryLightboxPhoto.camera}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="px-4 py-2.5 flex items-start gap-2.5">
+                    <MapPin
+                      className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                        galleryLightboxPhoto.gps.includes('BLOCKED')
+                          ? 'text-[#9B2C2C]'
+                          : 'text-[#B8935A]'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[10px] text-[#7A756D]">Location &amp; GPS Stamp</div>
+                      <div className="text-xs text-[#EAE4D9] mt-0.5">
+                        {galleryLightboxPhoto.location}
+                      </div>
+                      <div className="text-[11px] font-mono-terminal text-[#A39B8F] mt-0.5">
+                        {galleryLightboxPhoto.gps}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="px-4 py-2.5">
+                    <div className="text-[10px] text-[#7A756D]">Forensic Header Note</div>
+                    <p className="text-xs text-[#A39B8F] leading-relaxed mt-0.5">
+                      {galleryLightboxPhoto.exifNote}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Adam's Note (Aged Paper Clipping) */}
+                <div className="paper-surface rounded-[2px] p-4 space-y-1.5 border border-[#1F1B18]/20">
+                  <div className="font-typewriter text-[10px] font-bold uppercase tracking-[0.2em] text-[#7F1D1D]">
+                    Adam’s Case Note
+                  </div>
+                  <p className="font-serif-noir text-xs text-[#1F1B18] leading-relaxed">
+                    {galleryLightboxPhoto.clueHighlight}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Chat MMS Forensic Photo Attachment Lightbox */}
+        {chatPhotoLightbox && (
+          <motion.div
+            key="chat-photo-lightbox"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => {
+              audioEngine.playSfx('click');
+              setChatPhotoLightbox(null);
+              setLightboxZoomed(false);
+            }}
+            className="fixed inset-0 z-50 bg-[#0B0C0E]/96 backdrop-blur-sm flex flex-col p-5 md:p-7"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center justify-between gap-4 pb-3.5 border-b border-white/10 shrink-0"
+            >
+              <div className="min-w-0">
+                <div className="text-[10px] font-mono-terminal uppercase tracking-[0.26em] text-[#B8935A]">
+                  Message Attachment {chatPhotoLightbox.timestamp ? `· ${chatPhotoLightbox.timestamp}` : ''}
+                </div>
+                <h4 className="font-serif-noir text-lg font-semibold text-[#EAE4D9] truncate mt-0.5">
+                  {chatPhotoLightbox.title}
+                </h4>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playSfx('click');
+                    setLightboxZoomed((z) => !z);
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#1C1D21] hover:bg-[#25272C] border border-white/12 text-xs text-[#EAE4D9] cursor-pointer transition"
+                >
+                  {lightboxZoomed ? (
+                    <>
+                      <ZoomOut className="w-3.5 h-3.5 text-[#B8935A]" />
+                      <span>Fit 100%</span>
+                    </>
+                  ) : (
+                    <>
+                      <ZoomIn className="w-3.5 h-3.5 text-[#B8935A]" />
+                      <span>Magnify 1.5×</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playSfx('click');
+                    setChatPhotoLightbox(null);
+                    setLightboxZoomed(false);
+                  }}
+                  className="p-2 rounded-sm bg-[#1C1D21] hover:bg-[#2B2020] border border-white/12 text-[#A39B8F] hover:text-[#EAE4D9] cursor-pointer transition"
+                  aria-label="Close attachment lightbox"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex-1 min-h-0 flex items-center justify-center overflow-auto py-4"
+            >
+              <div className="border border-white/15 bg-[#07080A] shadow-[0_28px_80px_rgba(0,0,0,0.88)] overflow-hidden">
+                <img
+                  src={chatPhotoLightbox.src}
+                  alt={chatPhotoLightbox.title}
+                  onClick={() => {
+                    audioEngine.playSfx('click');
+                    setLightboxZoomed((z) => !z);
+                  }}
+                  className={`max-h-[70vh] w-auto object-contain transition-transform duration-300 ${
+                    lightboxZoomed ? 'scale-150 cursor-zoom-out' : 'scale-100 cursor-zoom-in'
+                  }`}
+                />
+              </div>
+            </div>
+
+            {chatPhotoLightbox.caption && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="pt-3 border-t border-white/10 text-xs text-[#A39B8F] max-w-3xl mx-auto text-center leading-relaxed shrink-0"
+              >
+                {chatPhotoLightbox.caption}
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    );
+  };
 
   // =========================================================================
   // MAIN LAYOUT: FOCUSED SINGLE-PHONE (DEFAULT) OR SIDE-BY-SIDE COMPARE
@@ -1385,6 +1825,8 @@ export const PhoneDevice: React.FC = () => {
           {renderAdamPhone(true)}
           {renderZoeyPhone(true)}
         </div>
+
+        {renderLightboxes()}
       </div>
     );
   }
@@ -1581,6 +2023,8 @@ export const PhoneDevice: React.FC = () => {
           )}
         </aside>
       </div>
+
+      {renderLightboxes()}
     </div>
   );
 };

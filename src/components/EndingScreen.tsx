@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { RotateCcw, Home, Search } from 'lucide-react';
 import { ENDINGS } from '../data/storyActs';
-import { EVIDENCE_ITEMS } from '../data/evidenceData';
+import { BOARD_CONNECTIONS, EVIDENCE_ITEMS } from '../data/evidenceData';
 import { ZOEY_DIARY_PAGES } from '../data/chatsData';
 import { AUDIO_RECORDINGS } from '../data/callsData';
 import { useGameStore } from '../engine/store';
@@ -54,12 +54,16 @@ function computeDetectiveRank(params: {
   return { grade: 'B', title: 'Field Detective', score };
 }
 
+const DAWN_FALLBACK_IMAGE = './assets/images/scenes/epilogue_dawn.jpg';
+const DARK_TRUTH_IMAGE = './assets/images/scenes/ending_dark_truth.jpg';
+
 export const EndingScreen: React.FC = () => {
   const {
     activeEnding,
     unlockedEndings,
     unlockedEvidence,
     inspectedUvIds,
+    solvedConnections,
     solvedAudioClues,
     flags,
     trust,
@@ -68,9 +72,26 @@ export const EndingScreen: React.FC = () => {
     setShowConfrontationModal,
   } = useGameStore();
 
-  const [bgFailed, setBgFailed] = useState(false);
+  const resolvedEndingId = activeEnding ?? 'true_light';
+  const ending = ENDINGS[resolvedEndingId];
+  const isDarkOrBittersweet = resolvedEndingId !== 'true_light';
 
-  const ending = ENDINGS[activeEnding ?? 'true_light'];
+  // Fallback chain: ending_dark_truth.jpg -> epilogue_dawn.jpg -> solid obsidian
+  const primaryImage = isDarkOrBittersweet ? DARK_TRUTH_IMAGE : DAWN_FALLBACK_IMAGE;
+  const [bgSrc, setBgSrc] = useState<string | null>(primaryImage);
+
+  useEffect(() => {
+    setBgSrc(isDarkOrBittersweet ? DARK_TRUTH_IMAGE : DAWN_FALLBACK_IMAGE);
+  }, [isDarkOrBittersweet]);
+
+  const handleBgError = () => {
+    if (bgSrc === DARK_TRUTH_IMAGE) {
+      setBgSrc(DAWN_FALLBACK_IMAGE);
+    } else {
+      setBgSrc(null);
+    }
+  };
+
   const mins = Math.max(1, Math.round(playtimeSeconds / 60));
 
   const uvTotal = EVIDENCE_ITEMS.filter((e) => Boolean(e.uvSecret)).length;
@@ -82,7 +103,7 @@ export const EndingScreen: React.FC = () => {
   const audioCount = solvedAudioClues.length;
   const totalTrust = Object.values(trust).reduce((acc, val) => acc + Math.max(0, val), 0);
   const hasTrueEnding =
-    activeEnding === 'true_light' || unlockedEndings.includes('true_light');
+    resolvedEndingId === 'true_light' || unlockedEndings.includes('true_light');
 
   const rank = computeDetectiveRank({
     hasTrueEnding,
@@ -96,17 +117,67 @@ export const EndingScreen: React.FC = () => {
     totalTrust,
   });
 
-  const isBlackRose = activeEnding === 'black_rose';
+  const isBlackRose = resolvedEndingId === 'black_rose';
+  const hasAmandaReconciled = Boolean(flags.amanda_reconciled || (trust.amanda || 0) >= 2);
+  const hasVictoriaUv = inspectedUvIds.includes('ev_victoria_file');
+  const lilyTrust = trust.lily || 0;
+  const damonTrust = trust.damon || 0;
+
+  const relationshipOutcomes = [
+    {
+      name: 'Lily',
+      status: lilyTrust >= 2 ? 'Trusted Ally' : 'Guarded Partnership',
+      detail:
+        lilyTrust >= 2
+          ? 'You lowered your guard outside Kyle’s gates and kept faith with her until Zoey walked out of Pier 4.'
+          : 'You kept a detective’s distance at the gate, relying on hard proof over instinct to carry the night.',
+      resolvedPositive: lilyTrust >= 2,
+    },
+    {
+      name: 'Amanda',
+      status: hasAmandaReconciled ? 'Reconciled' : 'Unspoken Distance',
+      detail:
+        hasAmandaReconciled
+          ? 'You owned the silence around 2012 honestly—clearing the shadow that stood between your family.'
+          : 'The weight of the old ADA case lingered unspoken between you as the harbor rain cleared.',
+      resolvedPositive: hasAmandaReconciled,
+    },
+    {
+      name: 'Max (Damon Reeves)',
+      status: flags.damon_gave_map || damonTrust >= 1 ? 'Unmasked & Allied' : 'Shadowed Informant',
+      detail:
+        flags.damon_gave_map || damonTrust >= 1
+          ? 'You saw past the burner alias, earned his harbor map, and pulled him back from Brian’s crosshairs.'
+          : 'His hand in the trail remained only half-spoken beneath the Riverstone storm.',
+      resolvedPositive: Boolean(flags.damon_gave_map || damonTrust >= 1),
+    },
+    {
+      name: 'Brian Cooper',
+      status:
+        resolvedEndingId === 'true_light'
+          ? 'Witness Honored'
+          : resolvedEndingId === 'ashes_vault8'
+            ? 'Lost to Harbor Fog'
+            : 'Vow Exacted',
+      detail:
+        resolvedEndingId === 'true_light'
+          ? 'Confronted with Victoria’s forged coroner sheet and your own confession, he lowered the kill-switch.'
+          : resolvedEndingId === 'ashes_vault8'
+            ? 'Vault8 burned before sirens reached Pier 4—leaving a single white rose on your desk.'
+            : 'You paid the 2012 promise with your own name so Zoey could walk into the dawn.',
+      resolvedPositive: resolvedEndingId === 'true_light',
+    },
+  ];
 
   return (
-    <div className="relative w-full h-full overflow-y-auto flex flex-col px-6 py-10 noir-film-grain text-[#EAE4D9] bg-[#0B0C0E]">
-      {/* Full-Bleed Dawn / Epilogue Painting */}
-      {!bgFailed ? (
+    <div className="relative w-full h-full overflow-y-auto flex flex-col px-6 py-9 noir-film-grain text-[#EAE4D9] bg-[#0B0C0E]">
+      {/* Full-Bleed Dawn / Dark Truth Epilogue Painting */}
+      {bgSrc ? (
         <img
-          src={ending.image}
+          src={bgSrc}
           alt={ending.title}
-          onError={() => setBgFailed(true)}
-          className="fixed inset-0 w-full h-full object-cover select-none brightness-[0.52] saturate-[0.88]"
+          onError={handleBgError}
+          className="fixed inset-0 w-full h-full object-cover select-none brightness-[0.52] saturate-[0.88] ken-burns-drift"
           draggable={false}
         />
       ) : (
@@ -120,11 +191,11 @@ export const EndingScreen: React.FC = () => {
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.7, ease: 'easeOut' }}
-        className="relative z-30 my-auto mx-auto max-w-3xl w-full bg-[#0B0C0E]/72 backdrop-blur-md border border-white/10 px-8 py-9 md:px-11 md:py-10 shadow-[0_32px_90px_rgba(0,0,0,0.8)] space-y-7"
+        className="relative z-30 my-auto mx-auto max-w-3xl w-full bg-[#0B0C0E]/78 backdrop-blur-md border border-white/10 px-7 py-8 md:px-10 md:py-9 shadow-[0_32px_90px_rgba(0,0,0,0.82)] space-y-6"
       >
         {/* Chapter Closing Header + Quiet Stamped Rank */}
-        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 pb-6 border-b border-white/12">
-          <div className="space-y-2">
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 pb-5 border-b border-white/12">
+          <div className="space-y-1.5">
             <div
               className={`text-[10px] font-mono-terminal uppercase tracking-[0.32em] ${
                 isBlackRose ? 'text-[#C25454]' : 'text-[#B8935A]'
@@ -158,18 +229,18 @@ export const EndingScreen: React.FC = () => {
         </header>
 
         {/* Narrative Epilogue Prose */}
-        <div className="space-y-4 font-serif-noir text-[15px] text-[#E5DFD3] leading-[1.78]">
+        <div className="space-y-3.5 font-serif-noir text-[14.5px] text-[#E5DFD3] leading-[1.75]">
           {ending.paragraphs.map((p, idx) => (
             <p key={idx}>{p}</p>
           ))}
         </div>
 
         {/* Riverstone Morning After Dispatch */}
-        <div className="pt-5 border-t border-white/10 space-y-2.5">
+        <div className="pt-4 border-t border-white/10 space-y-2">
           <div className="text-[10px] font-mono-terminal uppercase tracking-[0.28em] text-[#B8935A]">
             Epilogue — Riverstone Case Closed
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {ending.epilogueLines.map((line, i) => (
               <p key={i} className="text-xs text-[#BFB8AC] leading-relaxed pl-3 border-l border-white/15">
                 {line}
@@ -178,8 +249,73 @@ export const EndingScreen: React.FC = () => {
           </div>
         </div>
 
+        {/* Reflective "Choices That Shaped Riverstone" Summary Card */}
+        <section className="rounded-[2px] bg-[#141518]/85 border border-white/10 p-5 space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2.5 border-b border-white/10">
+            <div>
+              <div className="text-[10px] font-mono-terminal uppercase tracking-[0.26em] text-[#B8935A]">
+                Case Reflection
+              </div>
+              <h2 className="font-serif-noir text-base font-semibold text-[#EAE4D9] mt-0.5">
+                Choices That Shaped Riverstone
+              </h2>
+            </div>
+            <span className="text-[10px] font-mono-terminal uppercase tracking-[0.18em] text-[#6E685F]">
+              {solvedConnections.length}/{BOARD_CONNECTIONS.length} Deductions ·{' '}
+              {hasVictoriaUv ? '2012 UV Uncovered' : '2012 UV Sealed'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {relationshipOutcomes.map((rel) => (
+              <div
+                key={rel.name}
+                className="rounded-[2px] bg-[#111215]/90 border border-white/[0.07] border-l-2 px-3.5 py-2.5 space-y-1"
+                style={{
+                  borderLeftColor: rel.resolvedPositive ? '#B8935A' : '#6E685F',
+                }}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-serif-noir text-xs font-semibold text-[#EAE4D9]">
+                    {rel.name}
+                  </span>
+                  <span
+                    className={`text-[9.5px] font-mono-terminal uppercase tracking-[0.16em] ${
+                      rel.resolvedPositive ? 'text-[#B8935A]' : 'text-[#A39B8F]'
+                    }`}
+                  >
+                    {rel.status}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#A39B8F] leading-relaxed">{rel.detail}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="pt-2.5 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[10.5px] font-mono-terminal text-[#A39B8F]">
+            <span>
+              Corkboard Links:{' '}
+              <strong className="text-[#EAE4D9] font-normal">
+                {solvedConnections.length}/{BOARD_CONNECTIONS.length}
+              </strong>
+            </span>
+            <span>
+              Victoria’s Coroner Sheet:{' '}
+              <strong className="text-[#EAE4D9] font-normal">
+                {hasVictoriaUv ? 'Exposed via 365nm UV' : 'Uninspected'}
+              </strong>
+            </span>
+            <span>
+              1.8 kHz Audio Trace:{' '}
+              <strong className="text-[#EAE4D9] font-normal">
+                {audioCount > 0 ? 'Isolated' : 'Not Isolated'}
+              </strong>
+            </span>
+          </div>
+        </section>
+
         {/* Quiet Case Ledger Stats Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 py-4 border-y border-white/10 text-left">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 py-3.5 border-y border-white/10 text-left">
           <div>
             <div className="text-[10px] font-mono-terminal uppercase tracking-wider text-[#6E685F]">
               Endings
@@ -266,3 +402,4 @@ export const EndingScreen: React.FC = () => {
     </div>
   );
 };
+

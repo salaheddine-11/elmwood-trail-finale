@@ -117,14 +117,14 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
           {
             id: 'lily_m2b',
             sender: 'lily',
-            text: 'Thank you for finally believing me. The padlock is rusted—open the Field Scene tab and sweep the boathouse with your flashlight. Hurry, Kyle’s porch light just flickered!',
+            text: 'Thank you for finally believing me. The padlock gave way—get inside the boathouse and keep your beam low. Hurry, Kyle’s porch light just flickered!',
             timestamp: '11:50 PM',
           },
         ],
         unlockFlags: { lily_met_at_gate: true },
         triggerNotification: {
-          title: 'Field Scene Ready: Kyle’s Boathouse',
-          body: 'Switch to the Field Scene tab to search the boathouse with your flashlight.',
+          title: 'Field Location Ready: Kyle’s Boathouse',
+          body: 'Open the Field Map on your desk to sweep Kyle’s Boathouse with your flashlight.',
           tab: 'scene',
         },
       },
@@ -140,14 +140,14 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
           {
             id: 'lily_m3b',
             sender: 'lily',
-            text: 'Because I’ve been staking out Kyle’s dock since 10 PM! I saw your headlights pull up. Look—I’m not Max and I’m not crossbar_36. Check the boathouse right now before Kyle comes down!',
+            text: 'Because I’ve been staking out Kyle’s dock since ten! I saw your headlights pull up through the pines. Look—I’m not Max and I’m not crossbar_36. Get down to the boathouse right now before Kyle notices the gate!',
             timestamp: '11:51 PM',
           },
         ],
         unlockFlags: { lily_met_at_gate: true },
         triggerNotification: {
-          title: 'Field Scene Ready: Kyle’s Boathouse',
-          body: 'Open the Field Scene tab to inspect Kyle’s Boathouse.',
+          title: 'Field Location Ready: Kyle’s Boathouse',
+          body: 'Open the Field Map on your desk to sweep Kyle’s Boathouse with your flashlight.',
           tab: 'scene',
         },
       },
@@ -163,14 +163,14 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
           {
             id: 'lily_m5',
             sender: 'lily',
-            text: 'Adam—if Kyle didn’t take her after she ran into Elmwood Woods, then whoever was on that call with her at 10:14 PM knows where she went. Listen to Rajan’s extracted recording in your Audio Lab and confront him!',
+            text: 'Adam—if Kyle didn’t take her after she ran into Elmwood Woods, then whoever was on that 10:14 PM call knows where she went. I forwarded Rajan’s extracted recording to your desk—play the tape back and confront him.',
             timestamp: '12:25 AM',
           },
         ],
         unlockEvidence: ['ev_rajan_recording'],
         triggerNotification: {
-          title: 'New Audio Recording Unlocked',
-          body: 'Analyze Rajan’s Dec 23 Call in the Audio Forensics Lab and message Rajan.',
+          title: 'New Tape Logged: Rajan’s Dec 23 Call',
+          body: 'Play Rajan’s call on your Voice Recorder and cross-reference it on the Suspect Corkboard.',
           tab: 'audio',
         },
       },
@@ -180,13 +180,13 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
           {
             id: 'lily_m6',
             sender: 'lily',
-            text: 'Adam, I just checked the four magazines from my treehouse again. Those dates Zoey circled… they match the Riverstone Harbor tide charts.',
+            text: 'Adam, I just went back through the four magazines from my treehouse. Those dates Zoey circled in the margins… they line up with the Riverstone Harbor tide charts.',
             timestamp: '02:02 AM',
           },
           {
             id: 'lily_m7',
             sender: 'lily',
-            text: 'Wait—check your Desk with the UV lamp on the map and talk to Max. Whoever stole your map has the last piece of the coordinates!',
+            text: 'Run your UV torch over the margins of that bracelet map, Adam—and press Max. Whoever broke into your office during the blackout took the missing half of those coordinates.',
             timestamp: '02:03 AM',
           },
         ],
@@ -256,9 +256,8 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
           {
             id: 'kb_m4',
             sender: 'adam',
-            text: '[Sent Photo: Brad’s Wrecked Sedan] Midnight-slate paint transfer. Matches the bloodied bicycle handlebar DNA 2X4L81—and Mr. Davis’s silence receipt was sitting right in the glovebox.',
+            text: 'Midnight-slate paint transfer ground straight into the cracked headlight. Matches the bloodied bicycle handlebar DNA 2X4L81—and Mr. Davis’s signed silence receipt was sitting right inside.',
             timestamp: '12:09 AM',
-            image: './assets/images/scenes/boathouse.jpg',
           },
           {
             id: 'kb_m5',
@@ -290,7 +289,7 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
             id: 'c_kb_ask_after',
             label: 'Tell me the truth about December 23—did you hurt Zoey?',
             tone: 'calm',
-            nextNodeId: 'kb_full_confession',
+            nextNodeId: 'kb_full_confession_calm',
           },
         ],
       },
@@ -300,7 +299,7 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
           {
             id: 'kb_m8',
             sender: 'betty',
-            text: 'Yes—I tried to keep her away from Lily so she wouldn’t talk! At the party, Brad spilled his drink on her so Kyle could grab her phone and wipe Damon’s messages.',
+            text: 'Don’t pin a disappearance on us, Lane! Yes—I pushed Lily away so Zoey wouldn’t talk! At the party, Brad spilled his drink on her so Kyle could grab her phone and wipe Damon’s messages.',
             timestamp: '12:13 AM',
           },
           {
@@ -318,10 +317,52 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
         ],
         unlockFlags: { kyle_confessed: true, act2_started: true },
         unlockEvidence: ['ev_rajan_recording'],
+        journalEntry: {
+          title: 'Confession: Kyle, Brad & Betty Covered Up Noah’s Crash',
+          detail:
+            'Cornered with photos of Brad’s wrecked sedan, Kyle broke—admitting Brad struck Noah Sawyer on Elmwood Road and Mr. Davis buried it. Betty staged the party trap to wipe Zoey’s phone, but Zoey escaped into the woods on a phone call.',
+          tag: 'confession',
+        },
         triggerNotification: {
           title: 'ACT II UNLOCKED — Crossbar & Vault8',
-          body: 'Kyle confessed to the hit-and-run cover-up—but someone else took Zoey. Check Lily’s message, Rajan’s chat, and the Audio Lab.',
-          tab: 'workstation',
+          body: 'Kyle confessed to the hit-and-run cover-up—but someone else took Zoey. Check Adam’s Phone for Lily & Rajan, and play the new tape on your Voice Recorder.',
+          tab: 'adam_phone',
+        },
+      },
+      kb_full_confession_calm: {
+        id: 'kb_full_confession_calm',
+        messages: [
+          {
+            id: 'kb_m8_calm',
+            sender: 'betty',
+            text: 'No—God, no, we never wanted her hurt. I only pulled her away from Lily so she wouldn’t go to the cops about Noah. At the party, Brad spilled his drink on her so Kyle could grab her phone and wipe Damon’s messages.',
+            timestamp: '12:13 AM',
+          },
+          {
+            id: 'kb_m9_calm',
+            sender: 'kyle',
+            text: 'We SWEAR we never laid a hand on her! She bolted out the back gate into Elmwood Forest while we were fighting Rajan. She took a phone call on the trail and vanished into the trees. That’s why Brad snapped and mailed you her bracelet!',
+            timestamp: '12:14 AM',
+          },
+          {
+            id: 'kb_m10_calm',
+            sender: 'adam',
+            text: 'Don’t leave town. Come sunrise, you’re answering for Noah Sawyer. Right now, I’m finding whoever pulled Zoey out of those woods.',
+            timestamp: '12:15 AM',
+          },
+        ],
+        unlockFlags: { kyle_confessed: true, act2_started: true },
+        unlockEvidence: ['ev_rajan_recording'],
+        journalEntry: {
+          title: 'Confession: Kyle, Brad & Betty Covered Up Noah’s Crash',
+          detail:
+            'Cornered with photos of Brad’s wrecked sedan, Kyle broke—admitting Brad struck Noah Sawyer on Elmwood Road and Mr. Davis buried it. Betty admitted staging the party trap to wipe Zoey’s phone, swearing Zoey fled into the woods alive.',
+          tag: 'confession',
+        },
+        triggerNotification: {
+          title: 'ACT II UNLOCKED — Crossbar & Vault8',
+          body: 'Kyle confessed to the hit-and-run cover-up—but someone else took Zoey. Check Adam’s Phone for Lily & Rajan, and play the new tape on your Voice Recorder.',
+          tab: 'adam_phone',
         },
       },
     },
@@ -341,7 +382,7 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
       {
         id: 'raj_init_1',
         sender: 'rajan',
-        text: 'Detective Lane? Heard police sirens near North Ridge… did something happen at Kyle’s house?',
+        text: 'Detective Lane? Heard sirens near North Ridge… did something finally break at Kyle’s house?',
         timestamp: '12:28 AM',
       },
     ],
@@ -366,7 +407,7 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
         confrontation: {
           prompt: 'PRESENT PROOF proving Rajan’s real identity behind littlehamsters.com:',
           expectedEvidenceId: 'ev_rajan_recording',
-          wrongHint: 'Present the extracted recording from Dec 23 showing the matching RH-LAB relay header.',
+          wrongHint: 'Present the extracted call log from Dec 23 showing the matching RH-LAB relay header.',
           successNodeId: 'raj_admits_crossbar',
           setFlags: { rajan_admitted_crossbar: true },
         },
@@ -405,7 +446,7 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
             id: 'c_raj_strict',
             label: 'No more games, Rajan. Give me the Vault8 endpoint right now.',
             tone: 'sharp',
-            nextNodeId: 'raj_gives_vault8',
+            nextNodeId: 'raj_gives_vault8_strict',
             trustDelta: { rajan: 1 },
           },
         ],
@@ -416,7 +457,7 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
           {
             id: 'raj_m6',
             sender: 'rajan',
-            text: 'I just cracked their final root portal. Open your Riverstone Browser and navigate to vault8.com/rose.',
+            text: 'Appreciate that, Detective. Seriously—half the adults in this town would’ve buried it. I just cracked their root portal: pull up vault8.com/rose on your laptop before they rotate the keys.',
             timestamp: '12:38 AM',
           },
           {
@@ -427,9 +468,44 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
           },
         ],
         unlockFlags: { vault8_portal_unlocked: true },
+        journalEntry: {
+          title: 'Rajan Unmasked as crossbar_36 — Vault8 Portal Open',
+          detail:
+            'Rajan admitted operating crossbar_36 with Shane to feed you clues off Vault8’s radar. He cracked their eleven-year-old root portal at vault8.com/rose, where Valeria Alvarez is waiting.',
+          tag: 'identity',
+        },
         triggerNotification: {
           title: 'Vault8 Root Portal Unlocked',
-          body: 'Open the Riverstone Browser and breach vault8.com/rose.',
+          body: 'Open your Field Laptop and breach vault8.com/rose.',
+          tab: 'browser',
+        },
+      },
+      raj_gives_vault8_strict: {
+        id: 'raj_gives_vault8_strict',
+        messages: [
+          {
+            id: 'raj_m6_strict',
+            sender: 'rajan',
+            text: 'Message received. Just keep Shane’s name out of the police file. I cracked their root portal: pull up vault8.com/rose on your laptop before they rotate the keys.',
+            timestamp: '12:38 AM',
+          },
+          {
+            id: 'raj_m7_strict',
+            sender: 'rajan',
+            text: 'Watch yourself in there, Detective. Those server logs go back eleven years—long before Zoey. Valeria Alvarez is waiting inside that terminal.',
+            timestamp: '12:39 AM',
+          },
+        ],
+        unlockFlags: { vault8_portal_unlocked: true },
+        journalEntry: {
+          title: 'Rajan Unmasked as crossbar_36 — Vault8 Portal Open',
+          detail:
+            'Pressed with the RH-LAB-PC09 relay trace, Rajan admitted running crossbar_36 with Shane and unlocked Vault8’s eleven-year-old root portal at vault8.com/rose.',
+          tag: 'identity',
+        },
+        triggerNotification: {
+          title: 'Vault8 Root Portal Unlocked',
+          body: 'Open your Field Laptop and breach vault8.com/rose.',
           tab: 'browser',
         },
       },
@@ -450,7 +526,7 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
       {
         id: 'ama_init_1',
         sender: 'amanda',
-        text: 'Adam… please pick up or read this. I left you a voicemail—listen to it in your Audio Lab.',
+        text: 'Adam… please pick up or read this. I just left you a voicemail—please listen to it before you go anywhere near Maxwell.',
         timestamp: '01:41 AM',
       },
     ],
@@ -485,7 +561,7 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
             id: 'c_ama_protect',
             label: 'Keep Jim locked inside until sunrise. Once Zoey is safe, I’ll deal with Maxwell myself.',
             tone: 'calm',
-            nextNodeId: 'ama_reconcile',
+            nextNodeId: 'ama_reconcile_protect',
             setFlags: { promised_amanda_truth: true },
             trustDelta: { amanda: 1 },
           },
@@ -497,11 +573,35 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
           {
             id: 'ama_m3',
             sender: 'amanda',
-            text: 'Bring Zoey home, Adam. And please… don’t let Brian destroy himself either. Remember who he was before that night at the pier.',
+            text: 'That’s the man I married, Adam. Bring Zoey home. And please… don’t let Brian destroy himself either. Remember who he was before that night at the pier.',
             timestamp: '01:45 AM',
           },
         ],
         unlockFlags: { amanda_reconciled: true },
+        journalEntry: {
+          title: 'Reconciled with Amanda — No More Deals with Maxwell',
+          detail:
+            'Amanda moved Jim upstate so Maxwell could never hold your family hostage again. With Jim out of reach, nothing stops you from tearing down the 2012 cover-up—and reaching Brian before he crosses the point of no return.',
+          tag: 'lead',
+        },
+      },
+      ama_reconcile_protect: {
+        id: 'ama_reconcile_protect',
+        messages: [
+          {
+            id: 'ama_m3_protect',
+            sender: 'amanda',
+            text: 'Every deadbolt is turned and Jim is asleep upstairs. Just promise me you’ll walk back out of this alive, Adam—and remember who Brian was before that night at the pier.',
+            timestamp: '01:45 AM',
+          },
+        ],
+        unlockFlags: { amanda_reconciled: true },
+        journalEntry: {
+          title: 'Reconciled with Amanda — Family Out of Maxwell’s Reach',
+          detail:
+            'Amanda and Jim are safe behind locked doors upstate. She urged you to bring Zoey home without losing yourself—or letting Brian burn down what’s left of his soul.',
+          tag: 'lead',
+        },
       },
     },
   },
@@ -559,7 +659,7 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
             id: 'c_dm_firm',
             label: 'You go down there on a broken leg alone and you’ll get both of you killed. Send the map now.',
             tone: 'sharp',
-            nextNodeId: 'dm_hands_map',
+            nextNodeId: 'dm_hands_map_firm',
             trustDelta: { damon: 1 },
           },
         ],
@@ -570,27 +670,61 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
           {
             id: 'dm_m3',
             sender: 'damon',
-            text: 'Brian Cooper… the ADA detective? Damn it, that explains why the guy in the windowless house didn’t look like any student.',
+            text: 'Brian Cooper… the ADA detective? Damn it, that explains why the guy in the windowless house didn’t move like any kid from Riverstone High. I’m sorry I took your map, Adam.',
             timestamp: '01:56 AM',
           },
           {
             id: 'dm_m4',
             sender: 'damon',
-            text: 'Here—I’m sending my full marked overlay of the Riverstone Harbor tunnels. Match it with Lily’s 4 Treehouse Magazines on your Suspect Board. And Adam… save her.',
+            text: 'Here—I’m sending my full marked overlay of the Riverstone Harbor tunnels. Line it up against the tide dates in Lily’s four treehouse magazines—it points straight to where he’s keeping her. And Adam… save her.',
             timestamp: '01:57 AM',
             image: './assets/images/evidence/bracelet_map.jpg',
+            attachmentId: 'ev_damon_confession',
+            attachmentTitle: 'Damon’s Harbor Tunnel Overlay',
           },
         ],
         unlockEvidence: ['ev_damon_confession', 'ev_magazine_cutouts'],
         unlockFlags: { damon_gave_map: true, act3_ready_triangulation: true },
         journalEntry: {
           title: 'Max Unmasked as Damon Reeves',
-          detail: 'Damon fractured his leg trying to save Zoey on Dec 23. He sent his harbor tunnel overlay to triangulate Zoey’s location.',
+          detail: 'Damon fractured his fibula trying to save Zoey on Dec 23. Hearing Brian Cooper’s name convinced him you’re on Zoey’s side—he sent his full harbor tunnel overlay to triangulate her location.',
           tag: 'identity',
         },
         triggerNotification: {
-          title: 'Damon’s Map Recovered!',
-          body: 'Connect the 4 Treehouse Magazines with Damon’s Harbor Overlay on your Suspect Board to locate Zoey!',
+          title: 'Damon’s Harbor Map Recovered',
+          body: 'Pin the 4 Treehouse Magazines and Damon’s Harbor Tunnel Overlay together on your Suspect Corkboard to locate Zoey.',
+          tab: 'board',
+        },
+      },
+      dm_hands_map_firm: {
+        id: 'dm_hands_map_firm',
+        messages: [
+          {
+            id: 'dm_m3_firm',
+            sender: 'damon',
+            text: '…Fine. You’re right—my leg barely made it up the stairs at your office, let alone down wet harbor concrete. If I can’t get her out, you’d better.',
+            timestamp: '01:56 AM',
+          },
+          {
+            id: 'dm_m4_firm',
+            sender: 'damon',
+            text: 'Here’s my full marked overlay of the Riverstone Harbor tunnels. Line it up against the tide dates in Lily’s four treehouse magazines—it locks straight onto where he’s keeping her. Don’t fail her, Lane.',
+            timestamp: '01:57 AM',
+            image: './assets/images/evidence/bracelet_map.jpg',
+            attachmentId: 'ev_damon_confession',
+            attachmentTitle: 'Damon’s Harbor Tunnel Overlay',
+          },
+        ],
+        unlockEvidence: ['ev_damon_confession', 'ev_magazine_cutouts'],
+        unlockFlags: { damon_gave_map: true, act3_ready_triangulation: true },
+        journalEntry: {
+          title: 'Max Unmasked as Damon Reeves',
+          detail: 'Damon fractured his fibula trying to pull Zoey from the windowless house on Dec 23. You talked him out of going down into Pier 4 alone and recovered his harbor tunnel overlay.',
+          tag: 'identity',
+        },
+        triggerNotification: {
+          title: 'Damon’s Harbor Map Recovered',
+          body: 'Pin the 4 Treehouse Magazines and Damon’s Harbor Tunnel Overlay together on your Suspect Corkboard to locate Zoey.',
           tab: 'board',
         },
       },
@@ -661,7 +795,7 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
         unlockFlags: { brian_unmasked_chat: true },
         journalEntry: {
           title: 'Brian Cooper Confirmed as Unknown',
-          detail: 'Brian admitted he built Vault8 to expose Riverstone’s cover-ups and took Zoey to force the truth into the open before 3:15 AM.',
+          detail: 'Brian admitted he built Vault8 to expose Riverstone’s cover-ups and took Zoey to force the truth into the open before the 3:15 AM high tide.',
           tag: 'identity',
         },
       },
@@ -677,13 +811,13 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
           {
             id: 'br_m5',
             sender: 'brian',
-            text: 'Come alone. Enter the Harbor Pump Station in the Field Scene tab. Let’s see whether Adam Lane keeps his promise tonight.',
+            text: 'Come alone. The service grate beneath Pier 4 is unlocked. Let’s see whether Adam Lane keeps a promise when the tide comes in.',
             timestamp: '02:49 AM',
           },
         ],
         triggerNotification: {
           title: 'ACT IV — THE HARBOR PUMP STATION',
-          body: 'Zoey’s recovered voice memo is ready in the Audio Lab, and the Harbor Pump Station is unlocked in Field Scene!',
+          body: 'Zoey’s recovered voice memo is ready on your Voice Recorder, and Pier 4 is unlocked on your Field Map.',
           tab: 'scene',
         },
       },

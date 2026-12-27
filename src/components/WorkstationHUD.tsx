@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
   Compass,
   FileText,
@@ -22,8 +23,8 @@ import { ACT_TITLES } from '../data/storyActs';
 import { AUDIO_RECORDINGS } from '../data/callsData';
 import { CHAT_THREADS } from '../data/chatsData';
 import { EVIDENCE_ITEMS } from '../data/evidenceData';
-import { ActiveView } from '../engine/types';
-import { audioEngine } from '../engine/audioEngine';
+import { ActiveView, WorkspaceTab } from '../engine/types';
+import { audioEngine, SfxType } from '../engine/audioEngine';
 
 /** Minimal monochrome icon for Zoey's cracked phone so it reads distinctly from Adam's phone */
 const CrackedPhoneIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
@@ -69,6 +70,20 @@ const TARGET_TOOL_LABELS: Record<string, string> = {
   desk_hub: 'Detective’s Desk',
 };
 
+function isPhoneNotification(tab?: WorkspaceTab, title = ''): boolean {
+  if (tab === 'adam_phone' || tab === 'zoey_phone' || tab === 'phones' || tab === 'workstation') {
+    return true;
+  }
+  return /\b(message|text|phone|call|chat|incoming)\b/i.test(title);
+}
+
+function foleyForView(view: ActiveView | WorkspaceTab): SfxType {
+  if (view === 'evidence' || view === 'desk') return 'folder';
+  if (view === 'board') return 'twine';
+  if (view === 'audio') return 'tape_click';
+  return 'click';
+}
+
 export const WorkstationHUD: React.FC = () => {
   const {
     currentAct,
@@ -83,6 +98,8 @@ export const WorkstationHUD: React.FC = () => {
     solvedAudioClues,
     unlockedEvidence,
     caseJournal,
+    notifications,
+    dismissNotification,
     muted,
     toggleMute,
     openDossier,
@@ -96,17 +113,30 @@ export const WorkstationHUD: React.FC = () => {
   } = useGameStore();
 
   const [notebookTab, setNotebookTab] = useState<'lead' | 'clues' | 'notes'>('lead');
+  const seenNotificationIdsRef = useRef<Set<string>>(new Set());
+
+  // Play crisp 'vibrate' or 'paper' foley whenever a new Case Slip notification arrives
+  useEffect(() => {
+    for (const n of notifications) {
+      if (!seenNotificationIdsRef.current.has(n.id)) {
+        seenNotificationIdsRef.current.add(n.id);
+        audioEngine.playSfx(isPhoneNotification(n.tab, n.title) ? 'vibrate' : 'paper');
+      }
+    }
+  }, [notifications]);
 
   useEffect(() => {
     if (!showNotebookDrawer) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
+        audioEngine.playSfx('paper');
         setShowNotebookDrawer(false);
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, { capture: true });
+    return () => window.removeEventListener('keydown', onKey, { capture: true });
   }, [showNotebookDrawer, setShowNotebookDrawer]);
 
   const actInfo = ACT_TITLES[currentAct] ?? ACT_TITLES[1];
@@ -252,7 +282,10 @@ export const WorkstationHUD: React.FC = () => {
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              onClick={() => setShowNotebookDrawer(!showNotebookDrawer)}
+              onClick={() => {
+                audioEngine.playSfx('paper');
+                setShowNotebookDrawer(!showNotebookDrawer);
+              }}
               className={`p-1.5 rounded transition cursor-pointer ${
                 showNotebookDrawer
                   ? 'text-[#B8935A] bg-[#EAE4D9]/10'
@@ -274,7 +307,10 @@ export const WorkstationHUD: React.FC = () => {
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
-              onClick={returnToDesk}
+              onClick={() => {
+                audioEngine.playSfx('paper');
+                returnToDesk();
+              }}
               className="flex items-center gap-1.5 text-xs font-medium text-[#EAE4D9] hover:text-[#B8935A] transition cursor-pointer shrink-0 py-1 pr-1"
               title="Return to Detective’s Desk"
             >
@@ -304,7 +340,11 @@ export const WorkstationHUD: React.FC = () => {
                   <button
                     key={tool.id}
                     type="button"
-                    onClick={() => setActiveView(tool.id)}
+                    onClick={() => {
+                      const foley = foleyForView(tool.id);
+                      if (foley !== 'click') audioEngine.playSfx(foley);
+                      setActiveView(tool.id);
+                    }}
                     title={tool.label}
                     aria-label={tool.label}
                     className={`relative w-7 h-7 flex items-center justify-center rounded transition cursor-pointer ${
@@ -335,7 +375,10 @@ export const WorkstationHUD: React.FC = () => {
           {/* Center: Subtle Clickable Objective Readout -> Opens Paper Field Notebook Drawer */}
           <button
             type="button"
-            onClick={() => setShowNotebookDrawer(!showNotebookDrawer)}
+            onClick={() => {
+              audioEngine.playSfx('paper');
+              setShowNotebookDrawer(!showNotebookDrawer);
+            }}
             className="flex items-center gap-2 min-w-0 max-w-md px-2 py-1 rounded text-xs transition cursor-pointer hover:bg-[#EAE4D9]/5 group"
             title="Open Field Notebook & Hints"
           >
@@ -415,7 +458,7 @@ export const WorkstationHUD: React.FC = () => {
                       key={tab.id}
                       type="button"
                       onClick={() => {
-                        audioEngine.playSfx('click');
+                        audioEngine.playSfx('paper');
                         setNotebookTab(tab.id);
                       }}
                       className={`pb-2 text-xs font-medium transition cursor-pointer border-b-2 ${
@@ -446,7 +489,11 @@ export const WorkstationHUD: React.FC = () => {
                       </p>
                       <button
                         type="button"
-                        onClick={() => setActiveView(objective.targetTab)}
+                        onClick={() => {
+                          const foley = foleyForView(objective.targetTab);
+                          if (foley !== 'click') audioEngine.playSfx(foley);
+                          setActiveView(objective.targetTab);
+                        }}
                         className="inline-flex items-center gap-1 pt-1 text-xs font-semibold text-[#1F1B18] underline decoration-[#9A7843] underline-offset-4 hover:text-[#9B2C2C] transition cursor-pointer"
                       >
                         Open {TARGET_TOOL_LABELS[objective.targetTab] ?? 'Tool'} →
@@ -489,7 +536,10 @@ export const WorkstationHUD: React.FC = () => {
                       {revealedCount < 3 && (
                         <button
                           type="button"
-                          onClick={() => revealNextHint(objective.id)}
+                          onClick={() => {
+                            audioEngine.playSfx('paper');
+                            revealNextHint(objective.id);
+                          }}
                           className="w-full py-2 px-3 rounded-sm bg-[#1F1B18] hover:bg-[#322C27] text-[#EAE4D9] text-xs font-medium tracking-wide transition cursor-pointer"
                         >
                           Reveal Note 0{revealedCount + 1} of 3
@@ -510,7 +560,10 @@ export const WorkstationHUD: React.FC = () => {
                         <button
                           key={item.id}
                           type="button"
-                          onClick={() => setActiveView('evidence')}
+                          onClick={() => {
+                            audioEngine.playSfx('folder');
+                            setActiveView('evidence');
+                          }}
                           className="w-full text-left p-2.5 rounded-sm bg-[#D9CEB2]/50 hover:bg-[#D9CEB2] border border-[#1F1B18]/15 transition cursor-pointer"
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -556,10 +609,13 @@ export const WorkstationHUD: React.FC = () => {
                     ))}
                     <button
                       type="button"
-                      onClick={() => openDossier(null)}
+                      onClick={() => {
+                        audioEngine.playSfx('paper');
+                        openDossier(null);
+                      }}
                       className="w-full py-2 text-xs font-medium text-[#1F1B18] border border-[#1F1B18]/25 hover:bg-[#D9CEB2] rounded-sm transition cursor-pointer"
                     >
-                      Open Full Case Dossier & Timeline
+                      Open Full Case Dossier &amp; Timeline
                     </button>
                   </div>
                 )}
@@ -568,6 +624,88 @@ export const WorkstationHUD: React.FC = () => {
           </>
         )}
       </AnimatePresence>
+
+      {/* Sleek Aged-Brass & Matte-Obsidian Case Slip Notifications (Top-Right below HUD bar — zero prop/phone/sidebar collision) */}
+      <div
+        aria-live="polite"
+        className="fixed top-[52px] right-4 z-50 flex flex-col gap-2 w-[min(296px,calc(100vw-2rem))] pointer-events-none"
+      >
+        <AnimatePresence initial={false}>
+          {notifications.map((n) => {
+            const targetLabel = n.tab ? TARGET_TOOL_LABELS[n.tab] : null;
+            const phoneSlip = isPhoneNotification(n.tab, n.title);
+
+            return (
+              <motion.div
+                key={n.id}
+                layout
+                initial={{ opacity: 0, x: 20, y: -4 }}
+                animate={{ opacity: 1, x: 0, y: 0 }}
+                exit={{ opacity: 0, x: 24, transition: { duration: 0.18, ease: 'easeIn' } }}
+                transition={{ duration: 0.24, ease: 'easeOut' }}
+                className="pointer-events-auto relative rounded-[2px] bg-[#121316]/96 backdrop-blur-md border border-[#EAE4D9]/12 border-l-[2.5px] border-l-[#B8935A] shadow-[0_14px_34px_rgba(0,0,0,0.78)] px-3.5 py-2.5"
+              >
+                {/* Delicate brass corner registration tick */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1.5 right-1.5 w-2 h-2 border-t border-r border-[#B8935A]/35"
+                />
+
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-[9px] font-mono-terminal uppercase tracking-[0.22em] text-[#B8935A]">
+                      {phoneSlip ? (
+                        <Smartphone className="w-2.5 h-2.5 shrink-0" />
+                      ) : (
+                        <FileText className="w-2.5 h-2.5 shrink-0" />
+                      )}
+                      <span className="truncate">
+                        Case Slip{targetLabel ? ` · ${targetLabel}` : ''}
+                      </span>
+                    </div>
+
+                    <div className="font-serif-noir text-[12.5px] font-semibold text-[#EAE4D9] leading-snug mt-0.5">
+                      {n.title}
+                    </div>
+
+                    <p className="text-[11px] text-[#A39B8F] leading-snug line-clamp-2 mt-0.5">
+                      {n.body}
+                    </p>
+
+                    {n.tab && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const foley = foleyForView(n.tab!);
+                          if (foley !== 'click') audioEngine.playSfx(foley);
+                          setActiveView(n.tab!);
+                          dismissNotification(n.id);
+                        }}
+                        className="group mt-1.5 inline-flex items-center gap-1 text-[10.5px] font-mono-terminal uppercase tracking-[0.14em] text-[#B8935A] hover:text-[#EAE4D9] cursor-pointer transition"
+                      >
+                        <span>Open {targetLabel ?? 'Lead'}</span>
+                        <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioEngine.playSfx('click');
+                      dismissNotification(n.id);
+                    }}
+                    className="p-0.5 text-[#6E685F] hover:text-[#EAE4D9] cursor-pointer transition shrink-0"
+                    aria-label="Dismiss Case Slip"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
+      </div>
     </>
   );
 };

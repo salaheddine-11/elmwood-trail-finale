@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Phone, PhoneOff, ArrowRight } from 'lucide-react';
 import { useGameStore } from '../engine/store';
@@ -7,6 +7,9 @@ import { AUDIO_RECORDINGS } from '../data/callsData';
 import { PrologueChoice } from '../engine/types';
 
 type Beat = 1 | 2 | 3 | 4;
+
+const CAR_WINDSHIELD_IMG = './assets/images/scenes/car_windshield_gates.jpg';
+const KYLE_MANSION_IMG = './assets/images/scenes/kyle_mansion.jpg';
 
 const BEAT_1_LINES = [
   'Three days ago, eighteen-year-old Zoey Leonard vanished on Elmwood Trail after a party at Kyle’s hillside estate.',
@@ -24,7 +27,8 @@ export const PrologueIntro: React.FC = () => {
   const [callState, setCallState] = useState<'ringing' | 'active' | 'ended'>('ringing');
   const [callElapsed, setCallElapsed] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState<PrologueChoice | undefined>(undefined);
-  const [bgFailed, setBgFailed] = useState(false);
+  const [carImgFailed, setCarImgFailed] = useState(false);
+  const [mansionImgFailed, setMansionImgFailed] = useState(false);
   const [lilyImgFailed, setLilyImgFailed] = useState(false);
 
   const fallbackTimerRef = useRef<number | null>(null);
@@ -45,11 +49,30 @@ export const PrologueIntro: React.FC = () => {
     };
   }, []);
 
+  // Subtle periodic rain wiper sweep while seated inside Adam's car (Beats 1 & 2 before stepping out)
+  useEffect(() => {
+    if (beat !== 1 && beat !== 2) return;
+    if (beat === 2 && callState === 'active') return;
+    const initialWiper = window.setTimeout(() => {
+      audioEngine.playSfx('car_wiper');
+    }, 900);
+    const interval = window.setInterval(() => {
+      audioEngine.playSfx('car_wiper');
+    }, 6400);
+    return () => {
+      window.clearTimeout(initialWiper);
+      window.clearInterval(interval);
+    };
+  }, [beat, callState]);
+
   // Beat 1 gentle progressive caption reveal
   useEffect(() => {
     if (beat !== 1) return;
     if (captionStep >= BEAT_1_LINES.length - 1) return;
-    const t = window.setTimeout(() => setCaptionStep((s) => Math.min(BEAT_1_LINES.length - 1, s + 1)), 2200);
+    const t = window.setTimeout(
+      () => setCaptionStep((s) => Math.min(BEAT_1_LINES.length - 1, s + 1)),
+      2400
+    );
     return () => window.clearTimeout(t);
   }, [beat, captionStep]);
 
@@ -68,7 +91,7 @@ export const PrologueIntro: React.FC = () => {
     };
   }, [beat, callState]);
 
-  const stopCallTimers = () => {
+  const stopCallTimers = useCallback(() => {
     if (fallbackTimerRef.current) {
       window.clearInterval(fallbackTimerRef.current);
       fallbackTimerRef.current = null;
@@ -77,9 +100,20 @@ export const PrologueIntro: React.FC = () => {
       window.clearInterval(pollTimerRef.current);
       pollTimerRef.current = null;
     }
-  };
+  }, []);
 
-  const handleAnswerMaxCall = async () => {
+  const handleAdvanceBeat1 = useCallback(() => {
+    audioEngine.unlock();
+    if (captionStep < BEAT_1_LINES.length - 1) {
+      audioEngine.playSfx('car_wiper');
+      setCaptionStep((s) => Math.min(BEAT_1_LINES.length - 1, s + 1));
+    } else {
+      audioEngine.playSfx('click');
+      setBeat(2);
+    }
+  }, [captionStep]);
+
+  const handleAnswerMaxCall = useCallback(async () => {
     audioEngine.unlock();
     audioEngine.stopRingtone();
     audioEngine.playSfx('call_connect');
@@ -115,15 +149,15 @@ export const PrologueIntro: React.FC = () => {
         }
       }, 200);
     }
-  };
+  }, [markCallHeard, maxCall.durationSec, maxCall.id, maxCall.voiceFile, stopCallTimers]);
 
-  const handleProceedFromCall = () => {
+  const handleProceedFromCall = useCallback(() => {
     stopCallTimers();
     audioEngine.stopRingtone();
     audioEngine.stopVoice();
     audioEngine.playSfx('click');
     setBeat(3);
-  };
+  }, [stopCallTimers]);
 
   const handleSelectLilyChoice = (choice: PrologueChoice) => {
     audioEngine.playSfx('click');
@@ -131,13 +165,55 @@ export const PrologueIntro: React.FC = () => {
     setBeat(4);
   };
 
-  const handleFinishPrologue = () => {
+  const handleFinishPrologue = useCallback(() => {
     stopCallTimers();
     audioEngine.stopRingtone();
     audioEngine.stopVoice();
-    audioEngine.playSfx('click');
+    audioEngine.playSfx('paper');
     completePrologue(selectedChoice);
-  };
+  }, [completePrologue, selectedChoice, stopCallTimers]);
+
+  // Effortless Space / Enter keyboard advance across linear prologue beats
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'BUTTON' ||
+          target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA')
+      ) {
+        return;
+      }
+
+      if (beat === 1) {
+        e.preventDefault();
+        handleAdvanceBeat1();
+      } else if (beat === 2 && callState === 'ringing') {
+        e.preventDefault();
+        handleAnswerMaxCall();
+      } else if (beat === 2 && callState === 'ended') {
+        e.preventDefault();
+        handleProceedFromCall();
+      } else if (beat === 4) {
+        e.preventDefault();
+        handleFinishPrologue();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    beat,
+    callState,
+    handleAdvanceBeat1,
+    handleAnswerMaxCall,
+    handleFinishPrologue,
+    handleProceedFromCall,
+  ]);
 
   const activeTranscriptLine = useMemo(() => {
     if (callState === 'ringing') return null;
@@ -158,25 +234,63 @@ export const PrologueIntro: React.FC = () => {
     return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
   };
 
+  const isInsideCar = beat === 1 || beat === 2;
+  const activeBgKey =
+    isInsideCar && !carImgFailed
+      ? 'car_windshield'
+      : !mansionImgFailed
+        ? 'kyle_mansion'
+        : 'fallback';
+  const activeBgSrc =
+    activeBgKey === 'car_windshield'
+      ? CAR_WINDSHIELD_IMG
+      : activeBgKey === 'kyle_mansion'
+        ? KYLE_MANSION_IMG
+        : null;
+
   return (
-    <div className="relative w-full h-full overflow-hidden bg-[#0B0C0E] text-[#EAE4D9] select-none noir-film-grain">
-      {/* Full-bleed atmospheric backdrop: Kyle's Estate Gates in the rain */}
-      {!bgFailed ? (
-        <motion.img
-          src="./assets/images/scenes/kyle_mansion.jpg"
-          alt="Kyle's Estate Gates in the Midnight Rain"
-          onError={() => setBgFailed(true)}
-          animate={{
-            scale: beat === 1 ? 1.03 : beat === 2 ? 1.06 : beat === 3 ? 1.09 : 1.12,
-            opacity: beat === 2 ? 0.45 : 0.62,
-          }}
-          transition={{ duration: 1.8, ease: 'easeOut' }}
-          className="absolute inset-0 w-full h-full object-cover object-center"
-          draggable={false}
-        />
-      ) : (
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#1D1814_0%,#0E0F11_65%,#0B0C0E_100%)]" />
-      )}
+    <div
+      onClick={() => {
+        if (beat === 1) handleAdvanceBeat1();
+      }}
+      className="relative w-full h-full overflow-hidden bg-[#0B0C0E] text-[#EAE4D9] select-none noir-film-grain"
+    >
+      {/* Full-bleed atmospheric backdrop: Beats 1-2 inside Adam's car -> Beat 3-4 crossfade to Kyle's gates */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <AnimatePresence mode="sync">
+          {activeBgSrc ? (
+            <motion.img
+              key={activeBgKey}
+              src={activeBgSrc}
+              alt={
+                activeBgKey === 'car_windshield'
+                  ? 'Midnight rain on Adam’s windshield outside Kyle’s gates'
+                  : 'Kyle’s Estate Gates in the Midnight Rain'
+              }
+              onError={() => {
+                if (activeBgKey === 'car_windshield') {
+                  setCarImgFailed(true);
+                } else {
+                  setMansionImgFailed(true);
+                }
+              }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: beat === 2 ? 0.5 : 0.68 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 1.45, ease: 'easeOut' }}
+              className="absolute inset-0 w-full h-full object-cover object-center ken-burns-drift"
+              draggable={false}
+            />
+          ) : (
+            <motion.div
+              key="fallback-bg"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#1D1814_0%,#0E0F11_65%,#0B0C0E_100%)]"
+            />
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* Subtle warm headlight sweep on Beat 3 */}
       <AnimatePresence>
@@ -197,13 +311,16 @@ export const PrologueIntro: React.FC = () => {
       </AnimatePresence>
 
       {/* Deep Cinematic Scrims & Letterbox Bars */}
-      <div className="absolute inset-0 bg-gradient-to-t from-[#0B0C0E] via-[#0B0C0E]/55 to-[#0B0C0E]/82 pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0B0C0E] via-[#0B0C0E]/52 to-[#0B0C0E]/82 pointer-events-none" />
       <div className="absolute inset-0 noir-vignette pointer-events-none" />
       <div className="absolute top-0 inset-x-0 h-12 bg-[#0B0C0E] z-20 pointer-events-none" />
       <div className="absolute bottom-0 inset-x-0 h-12 bg-[#0B0C0E] z-20 pointer-events-none" />
 
       {/* Quiet Top Bar: Beat Progress & Skip Prologue */}
-      <div className="absolute top-3.5 inset-x-10 z-30 flex items-center justify-between">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="absolute top-3.5 inset-x-10 z-30 flex items-center justify-between"
+      >
         <div className="flex items-center gap-3">
           <span className="font-mono-terminal text-[10px] uppercase tracking-[0.28em] text-[#B8935A]">
             Prologue
@@ -247,7 +364,7 @@ export const PrologueIntro: React.FC = () => {
                   February 26, 2023 · 11:46 PM
                 </div>
                 <div className="font-mono-terminal text-[11px] uppercase tracking-[0.22em] text-[#A39B8F]">
-                  North Ridge Estate · Outside Kyle’s Gates
+                  North Ridge Estate · Inside Adam’s Sedan
                 </div>
               </div>
 
@@ -272,15 +389,14 @@ export const PrologueIntro: React.FC = () => {
                 ))}
               </div>
 
-              <div className="pt-3 flex items-center gap-6">
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="pt-3 flex flex-wrap items-center gap-6"
+              >
                 {captionStep < BEAT_1_LINES.length - 1 ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      audioEngine.unlock();
-                      audioEngine.playSfx('click');
-                      setCaptionStep((s) => Math.min(BEAT_1_LINES.length - 1, s + 1));
-                    }}
+                    onClick={handleAdvanceBeat1}
                     className="group inline-flex items-center gap-2.5 text-sm font-serif-noir tracking-wide text-[#EAE4D9] hover:text-[#B8935A] transition-colors cursor-pointer"
                   >
                     Continue
@@ -289,17 +405,17 @@ export const PrologueIntro: React.FC = () => {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      audioEngine.unlock();
-                      audioEngine.playSfx('click');
-                      setBeat(2);
-                    }}
+                    onClick={handleAdvanceBeat1}
                     className="group inline-flex items-center gap-3 px-5 py-2.5 bg-[#141518]/90 hover:bg-[#1C1D21] border border-[#EAE4D9]/15 hover:border-[#B8935A]/60 rounded-sm text-sm font-serif-noir tracking-wide text-[#EAE4D9] transition-all cursor-pointer"
                   >
                     Kill the engine
                     <ArrowRight className="w-4 h-4 text-[#B8935A] group-hover:translate-x-1 transition-transform" />
                   </button>
                 )}
+
+                <span className="font-mono-terminal text-[10px] uppercase tracking-[0.2em] text-[#6E685F]">
+                  Click or press Space
+                </span>
               </div>
             </motion.div>
           )}
@@ -312,6 +428,7 @@ export const PrologueIntro: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.55, ease: 'easeOut' }}
+              onClick={(e) => e.stopPropagation()}
               className="w-full flex flex-col items-center justify-between gap-8 my-auto"
             >
               {/* Authentic Dark-Mode Smartphone Incoming Call Card */}
@@ -361,30 +478,35 @@ export const PrologueIntro: React.FC = () => {
 
                 {/* Call Controls */}
                 {callState === 'ringing' && (
-                  <div className="flex items-center justify-center gap-10 pt-2">
-                    <div className="flex flex-col items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={handleProceedFromCall}
-                        className="w-13 h-13 rounded-full bg-[#7F1D1D] hover:bg-[#9B2C2C] text-[#EAE4D9] flex items-center justify-center transition-colors cursor-pointer"
-                        aria-label="Decline Call"
-                      >
-                        <PhoneOff className="w-5 h-5" />
-                      </button>
-                      <span className="text-[11px] text-[#7A756D]">Ignore</span>
-                    </div>
+                  <div className="flex flex-col items-center gap-3 pt-2">
+                    <div className="flex items-center justify-center gap-10">
+                      <div className="flex flex-col items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={handleProceedFromCall}
+                          className="w-13 h-13 rounded-full bg-[#7F1D1D] hover:bg-[#9B2C2C] text-[#EAE4D9] flex items-center justify-center transition-colors cursor-pointer"
+                          aria-label="Decline Call"
+                        >
+                          <PhoneOff className="w-5 h-5" />
+                        </button>
+                        <span className="text-[11px] text-[#7A756D]">Ignore</span>
+                      </div>
 
-                    <div className="flex flex-col items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={handleAnswerMaxCall}
-                        className="w-13 h-13 rounded-full bg-[#3D6B52] hover:bg-[#497E61] text-[#EAE4D9] flex items-center justify-center transition-colors cursor-pointer"
-                        aria-label="Answer Call"
-                      >
-                        <Phone className="w-5 h-5" />
-                      </button>
-                      <span className="text-[11px] text-[#EAE4D9]">Answer</span>
+                      <div className="flex flex-col items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={handleAnswerMaxCall}
+                          className="w-13 h-13 rounded-full bg-[#3D6B52] hover:bg-[#497E61] text-[#EAE4D9] flex items-center justify-center transition-colors cursor-pointer"
+                          aria-label="Answer Call"
+                        >
+                          <Phone className="w-5 h-5" />
+                        </button>
+                        <span className="text-[11px] text-[#EAE4D9]">Answer</span>
+                      </div>
                     </div>
+                    <span className="font-mono-terminal text-[9.5px] uppercase tracking-[0.2em] text-[#6E685F]">
+                      Press Space to answer
+                    </span>
                   </div>
                 )}
 
@@ -399,14 +521,19 @@ export const PrologueIntro: React.FC = () => {
                 )}
 
                 {callState === 'ended' && (
-                  <button
-                    type="button"
-                    onClick={handleProceedFromCall}
-                    className="mt-1 inline-flex items-center gap-2 px-5 py-2 rounded-sm bg-[#1C1D21] hover:bg-[#23252A] border border-[#B8935A]/60 text-xs font-serif-noir tracking-wide text-[#EAE4D9] transition-colors cursor-pointer"
-                  >
-                    Look toward the gate
-                    <ArrowRight className="w-3.5 h-3.5 text-[#B8935A]" />
-                  </button>
+                  <div className="flex flex-col items-center gap-2 mt-1">
+                    <button
+                      type="button"
+                      onClick={handleProceedFromCall}
+                      className="inline-flex items-center gap-2 px-5 py-2 rounded-sm bg-[#1C1D21] hover:bg-[#23252A] border border-[#B8935A]/60 text-xs font-serif-noir tracking-wide text-[#EAE4D9] transition-colors cursor-pointer"
+                    >
+                      Step out into the rain
+                      <ArrowRight className="w-3.5 h-3.5 text-[#B8935A]" />
+                    </button>
+                    <span className="font-mono-terminal text-[9.5px] uppercase tracking-[0.2em] text-[#6E685F]">
+                      Click or press Space
+                    </span>
+                  </div>
                 )}
               </div>
 
@@ -445,11 +572,12 @@ export const PrologueIntro: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.55, ease: 'easeOut' }}
+              onClick={(e) => e.stopPropagation()}
               className="w-full max-w-3xl space-y-6"
             >
               <p className="font-serif-noir italic text-sm text-[#A39B8F]">
-                A sweep of rain-blurred light cuts across the pine hedge. Someone steps out from
-                behind the iron gate, hood pulled low against the storm.
+                You push the car door open into the cold downpour. A sweep of rain-blurred light
+                cuts across the pine hedge, and someone steps out from behind the iron gate.
               </p>
 
               {/* Grounded Portrait + Dialogue Plate */}
@@ -524,6 +652,7 @@ export const PrologueIntro: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.6, ease: 'easeOut' }}
+              onClick={(e) => e.stopPropagation()}
               className="w-full max-w-2xl space-y-6"
             >
               <div className="bg-[#141518]/92 border border-[#EAE4D9]/12 border-l-2 border-l-[#B8935A] p-6 rounded-sm space-y-3 shadow-[0_24px_48px_rgba(0,0,0,0.82)]">
@@ -543,7 +672,7 @@ export const PrologueIntro: React.FC = () => {
                 your desk.
               </p>
 
-              <div className="pt-2">
+              <div className="pt-2 flex flex-wrap items-center gap-6">
                 <button
                   type="button"
                   onClick={handleFinishPrologue}
@@ -552,6 +681,9 @@ export const PrologueIntro: React.FC = () => {
                   Open Detective’s Desk
                   <ArrowRight className="w-4 h-4 text-[#B8935A] group-hover:translate-x-1 transition-transform" />
                 </button>
+                <span className="font-mono-terminal text-[10px] uppercase tracking-[0.2em] text-[#6E685F]">
+                  Click or press Space
+                </span>
               </div>
             </motion.div>
           )}
@@ -560,3 +692,4 @@ export const PrologueIntro: React.FC = () => {
     </div>
   );
 };
+

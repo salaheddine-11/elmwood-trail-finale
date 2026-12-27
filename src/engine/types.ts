@@ -78,10 +78,15 @@ export interface ChatMessageItem {
   text: string;
   timestamp: string;
   image?: string;
+  attachmentImage?: string;
+  attachmentTitle?: string;
+  attachmentId?: string;
   audioClipId?: string;
   audioCaption?: string;
   delayMs?: number;
 }
+
+export type ChatMessage = ChatMessageItem;
 
 export interface ChatNode {
   id: string;

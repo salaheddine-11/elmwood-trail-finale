@@ -240,3 +240,169 @@ input[type='range'].noir-slider::-moz-range-thumb {
   border: 2px solid #0B0C0E;
   cursor: pointer;
 }
+
+/* ========================================================================= */
+/* Grounded-Noir Tactile Micro-Craft & Subtle Motion Helpers (ZERO NEON)     */
+/* ========================================================================= */
+
+@keyframes kenBurnsDrift {
+  0% {
+    transform: scale(1.02) translate3d(0%, 0%, 0);
+  }
+  50% {
+    transform: scale(1.08) translate3d(-1.1%, -0.7%, 0);
+  }
+  100% {
+    transform: scale(1.03) translate3d(0.6%, -0.3%, 0);
+  }
+}
+
+.ken-burns-drift {
+  animation: kenBurnsDrift 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes lampBreathe {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.lamp-shimmer {
+  animation: lampBreathe 7.5s ease-in-out infinite;
+}
+
+@keyframes dustFloatA {
+  0% {
+    transform: translate3d(0px, 0px, 0);
+    opacity: 0.12;
+  }
+  35% {
+    transform: translate3d(14px, -18px, 0);
+    opacity: 0.32;
+  }
+  70% {
+    transform: translate3d(-8px, -30px, 0);
+    opacity: 0.18;
+  }
+  100% {
+    transform: translate3d(4px, -42px, 0);
+    opacity: 0.08;
+  }
+}
+
+@keyframes dustFloatB {
+  0% {
+    transform: translate3d(0px, 0px, 0);
+    opacity: 0.1;
+  }
+  40% {
+    transform: translate3d(-16px, -14px, 0);
+    opacity: 0.28;
+  }
+  75% {
+    transform: translate3d(10px, -28px, 0);
+    opacity: 0.2;
+  }
+  100% {
+    transform: translate3d(-6px, -38px, 0);
+    opacity: 0.06;
+  }
+}
+
+.dust-mote-a {
+  animation: dustFloatA 14s ease-in-out infinite;
+}
+
+.dust-mote-b {
+  animation: dustFloatB 18s ease-in-out infinite;
+}
+
+@keyframes ledSlowBlink {
+  0%, 42%, 100% {
+    opacity: 1;
+  }
+  56%, 82% {
+    opacity: 0.26;
+  }
+}
+
+.led-slow-blink {
+  animation: ledSlowBlink 2.4s ease-in-out infinite;
+}
+
+@keyframes stampSlam {
+  0% {
+    opacity: 0;
+    transform: scale(1.42) rotate(-7deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.97) rotate(-2.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-2.5deg);
+  }
+}
+
+.stamp-slam {
+  animation: stampSlam 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Layered physical ambient + contact cast shadows on dark walnut */
+.desk-prop-shadow {
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.65),
+    0 12px 24px -4px rgba(0, 0, 0, 0.72),
+    0 24px 44px -10px rgba(0, 0, 0, 0.58);
+  transition: box-shadow 220ms ease-out, border-color 200ms ease-out;
+}
+
+.desk-prop-shadow:hover {
+  box-shadow:
+    0 6px 10px rgba(0, 0, 0, 0.62),
+    0 20px 34px -4px rgba(0, 0, 0, 0.78),
+    0 32px 56px -12px rgba(0, 0, 0, 0.64);
+}
+
+/* Subtle physical matte paper sheen on corkboard Polaroids */
+.polaroid-sheen {
+  background-image:
+    linear-gradient(
+      132deg,
+      rgba(255, 252, 244, 0.36) 0%,
+      rgba(255, 252, 244, 0.04) 38%,
+      rgba(110, 92, 68, 0.06) 72%,
+      rgba(74, 58, 40, 0.14) 100%
+    );
+}
+
+/* Folded archival topographical field map cardstock with crease ridges */
+.folded-map-paper {
+  background-color: #DCD3BC;
+  color: #1F1B18;
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      transparent 32.5%,
+      rgba(31, 27, 24, 0.13) 33.2%,
+      rgba(255, 252, 244, 0.28) 33.8%,
+      transparent 34.6%,
+      transparent 66.2%,
+      rgba(31, 27, 24, 0.12) 66.9%,
+      rgba(255, 252, 244, 0.24) 67.5%,
+      transparent 68.4%,
+      transparent 100%
+    ),
+    linear-gradient(170deg, rgba(255, 252, 242, 0.34) 0%, rgba(126, 108, 82, 0.18) 100%);
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.6),
+    0 14px 28px -6px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 1px rgba(82, 68, 48, 0.28);
+}
+
