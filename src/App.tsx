@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Bell, X } from 'lucide-react';
 import { useGameStore } from './engine/store';
+import { WorkspaceTab } from './engine/types';
 import { AtmosphereCanvas } from './components/AtmosphereCanvas';
 import { MainMenu } from './components/MainMenu';
 import { RecapModal } from './components/RecapModal';
@@ -14,6 +15,19 @@ import { RiverstoneBrowser } from './components/RiverstoneBrowser';
 import { AudioForensicsLab } from './components/AudioForensicsLab';
 import { FinalConfrontationModal } from './components/FinalConfrontationModal';
 import { EndingScreen } from './components/EndingScreen';
+import { ActTitleCard } from './components/ActTitleCard';
+import { IncomingCallOverlay } from './components/IncomingCallOverlay';
+import { CaseDossierModal } from './components/CaseDossierModal';
+import { SaveLoadModal } from './components/SaveLoadModal';
+
+const TAB_HOTKEYS: Record<string, WorkspaceTab> = {
+  '1': 'workstation',
+  '2': 'scene',
+  '3': 'desk',
+  '4': 'board',
+  '5': 'browser',
+  '6': 'audio',
+};
 
 export const App: React.FC = () => {
   const {
@@ -30,9 +44,101 @@ export const App: React.FC = () => {
     return () => clearInterval(id);
   }, [tickPlaytime]);
 
+  // Global keyboard shortcuts (1-6 tabs, J dossier, M mute, Esc close modals)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const st = useGameStore.getState();
+
+      if (e.key === 'Escape') {
+        if (st.activeActBanner !== null) {
+          e.preventDefault();
+          st.dismissActBanner();
+          return;
+        }
+        if (st.showSaveModal) {
+          e.preventDefault();
+          st.setShowSaveModal(false);
+          return;
+        }
+        if (st.showDossierModal) {
+          e.preventDefault();
+          st.closeDossier();
+          return;
+        }
+        if (st.showRecap) {
+          e.preventDefault();
+          st.setShowRecap(false);
+          return;
+        }
+        return;
+      }
+
+      const lower = e.key.toLowerCase();
+
+      if (lower === 'm') {
+        e.preventDefault();
+        st.toggleMute();
+        return;
+      }
+
+      if (st.screen !== 'playing') return;
+
+      const hasBlockingOverlay =
+        st.activeActBanner !== null ||
+        st.showRecap ||
+        st.showSaveModal ||
+        st.showConfrontationModal;
+
+      if (hasBlockingOverlay) return;
+
+      if (lower === 'j') {
+        e.preventDefault();
+        if (st.showDossierModal) {
+          st.closeDossier();
+        } else {
+          st.openDossier(null);
+        }
+        return;
+      }
+
+      if (st.showDossierModal) return;
+
+      const mappedTab = TAB_HOTKEYS[e.key];
+      if (mappedTab && mappedTab !== st.activeTab) {
+        e.preventDefault();
+        st.setActiveTab(mappedTab);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <div className="relative w-screen h-screen bg-[#070b10] text-slate-100 overflow-hidden select-none">
-      <AtmosphereCanvas intensity={screen === 'menu' ? 1.15 : 0.45} />
+      {/* Stacking-context wrapper keeps rain behind workstation (z-0) on playing, atmospheric (z-20) on menu/ending */}
+      <div
+        className={`fixed inset-0 pointer-events-none ${
+          screen === 'playing' ? 'z-0' : 'z-20'
+        }`}
+      >
+        <AtmosphereCanvas
+          intensity={screen === 'menu' ? 1.15 : screen === 'ending' ? 0.65 : 0.35}
+        />
+      </div>
 
       {screen === 'menu' && <MainMenu />}
 
@@ -41,19 +147,34 @@ export const App: React.FC = () => {
           <WorkstationHUD />
 
           <main className="flex-1 min-h-0 relative overflow-hidden">
-            {activeTab === 'workstation' && <PhoneDevice />}
-            {activeTab === 'scene' && <SceneExplorer />}
-            {activeTab === 'desk' && <EvidenceDesk />}
-            {activeTab === 'board' && <SuspectBoard />}
-            {activeTab === 'browser' && <RiverstoneBrowser />}
-            {activeTab === 'audio' && <AudioForensicsLab />}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: 'easeOut' }}
+                className="w-full h-full"
+              >
+                {activeTab === 'workstation' && <PhoneDevice />}
+                {activeTab === 'scene' && <SceneExplorer />}
+                {activeTab === 'desk' && <EvidenceDesk />}
+                {activeTab === 'board' && <SuspectBoard />}
+                {activeTab === 'browser' && <RiverstoneBrowser />}
+                {activeTab === 'audio' && <AudioForensicsLab />}
+              </motion.div>
+            </AnimatePresence>
           </main>
         </div>
       )}
 
       {screen === 'ending' && <EndingScreen />}
 
-      {/* Modals */}
+      {/* Overlays & Modals */}
+      <ActTitleCard />
+      <IncomingCallOverlay />
+      <CaseDossierModal />
+      <SaveLoadModal />
       <RecapModal />
       <FinalConfrontationModal />
 
@@ -74,6 +195,7 @@ export const App: React.FC = () => {
                 <p className="text-[11px] text-slate-300 leading-relaxed mt-0.5">{n.body}</p>
                 {n.tab && (
                   <button
+                    type="button"
                     onClick={() => {
                       setActiveTab(n.tab!);
                       dismissNotification(n.id);
@@ -85,8 +207,10 @@ export const App: React.FC = () => {
                 )}
               </div>
               <button
+                type="button"
                 onClick={() => dismissNotification(n.id)}
                 className="text-slate-500 hover:text-slate-200 cursor-pointer"
+                aria-label="Dismiss Notification"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -99,3 +223,4 @@ export const App: React.FC = () => {
 };
 
 export default App;
+

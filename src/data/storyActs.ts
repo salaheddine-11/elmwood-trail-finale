@@ -1,25 +1,40 @@
 import { EndingId, ObjectiveDef } from '../engine/types';
 
-export const ACT_TITLES: Record<number, { label: string; title: string; subtitle: string }> = {
+export const ACT_TITLES: Record<
+  number,
+  { label: string; title: string; subtitle: string; dateLine: string; epigraph: string; image: string }
+> = {
   1: {
     label: 'ACT I',
     title: 'The Swapped Bracelet',
     subtitle: 'Kyle’s Mansion & The Hidden Hit-and-Run',
+    dateLine: 'FEBRUARY 26, 2023 • 11:48 PM • NORTH RIDGE ESTATE',
+    epigraph: '“Every small town keeps its graves beneath fresh paint.”',
+    image: './assets/images/scenes/kyle_mansion.jpg',
   },
   2: {
     label: 'ACT II',
     title: 'Crossbar & The White Rose',
     subtitle: 'Unmasking Vault8 & The Ghost of Victoria',
+    dateLine: 'FEBRUARY 27, 2023 • 12:25 AM • RIVERSTONE',
+    epigraph: '“White for the witness we swore to protect. Black for the lie we signed.”',
+    image: './assets/images/scenes/ada_flashback.jpg',
   },
   3: {
     label: 'ACT III',
     title: 'The Puppets & The Puppeteer',
     subtitle: 'Damon’s Map, Amanda’s Truth & Triangulation',
+    dateLine: 'FEBRUARY 27, 2023 • 01:36 AM • ELMWOOD TRAIL',
+    epigraph: '“You told her you never make promises you can’t keep, Adam.”',
+    image: './assets/images/evidence/bracelet_map.jpg',
   },
   4: {
     label: 'ACT IV — FINALE',
     title: 'Shadows of Riverstone',
     subtitle: 'Sublevel B Beneath Pier 4',
+    dateLine: 'FEBRUARY 27, 2023 • 03:00 AM • RIVERSTONE HARBOR',
+    epigraph: '“Before sunrise, every secret in Elmwood surfaces.”',
+    image: './assets/images/scenes/harbor_pump.jpg',
   },
 };
 

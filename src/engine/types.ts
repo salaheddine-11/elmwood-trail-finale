@@ -21,6 +21,13 @@ export type MusicMood =
 
 export type EndingId = 'true_light' | 'ashes_vault8' | 'black_rose';
 
+export interface AudioVolumes {
+  master: number;
+  music: number;
+  sfx: number;
+  voice: number;
+}
+
 export interface CharacterProfile {
   id: string;
   name: string;
@@ -29,10 +36,11 @@ export interface CharacterProfile {
   phone?: string;
   accentColor: string;
   initials: string;
-  portraitFile: string; // Drop-in path: ./assets/images/portraits/<id>.jpg
+  portraitFile: string;
   bio: string;
   statusTag: string;
   voicePersona: string;
+  revealedBio?: { flag: string; bio: string; statusTag: string; displayName?: string };
 }
 
 export interface ChatChoice {
@@ -54,7 +62,7 @@ export interface EvidenceConfrontation {
 
 export interface ChatMessageItem {
   id: string;
-  sender: string; // character id or 'adam' or 'system'
+  sender: string;
   text: string;
   timestamp: string;
   image?: string;
@@ -75,6 +83,11 @@ export interface ChatNode {
     body: string;
     tab?: WorkspaceTab;
   };
+  journalEntry?: {
+    title: string;
+    detail: string;
+    tag: 'lead' | 'confession' | 'identity' | 'clue';
+  };
   nextAutoNodeId?: string;
 }
 
@@ -84,6 +97,11 @@ export interface ChatThreadConfig {
   contactId: string;
   title: string;
   subtitle: string;
+  dynamicTitle?: {
+    flag: string;
+    title: string;
+    subtitle: string;
+  };
   unlockedByFlag?: string;
   initialMessages: ChatMessageItem[];
   nodes: Record<string, ChatNode>;
@@ -103,8 +121,9 @@ export interface EvidenceItem {
   image?: string;
   summary: string;
   details: string[];
-  uvSecret?: string; // Hidden clue revealed under UV lamp on Adam's Desk!
-  pinPosition: { x: number; y: number }; // Default position on Red-String Corkboard
+  uvSecret?: string;
+  uvHotspot?: { x: number; y: number; label: string };
+  pinPosition: { x: number; y: number };
   unlockedByDefault?: boolean;
 }
 
@@ -125,11 +144,11 @@ export interface AudioRecording {
   callerId: string;
   dateLabel: string;
   durationSec: number;
-  voiceFile: string; // Drop-in Gemini 3.8 Flash TTS file: ./assets/audio/voices/<id>.mp3
+  voiceFile: string;
   unlockedByFlag?: string;
   waveformSeed: number;
   hasHiddenFrequency?: {
-    targetHz: number; // 0..100 slider position
+    targetHz: number;
     tolerance: number;
     hiddenLabel: string;
     hiddenTranscript: string;
@@ -138,6 +157,7 @@ export interface AudioRecording {
   };
   transcript: Array<{
     time: string;
+    seconds: number;
     speaker: string;
     line: string;
     stageDirection?: string;
@@ -146,7 +166,7 @@ export interface AudioRecording {
 
 export interface SceneHotspot {
   id: string;
-  x: number; // percentage 0..100
+  x: number;
   y: number;
   label: string;
   description: string;
@@ -166,6 +186,7 @@ export interface InteractiveScene {
   mood: MusicMood;
   flashlightMode?: boolean;
   unlockedByFlag?: string;
+  lockedHint?: string;
   introNarrative: string[];
   hotspots: SceneHotspot[];
   completionFlag: string;
@@ -179,7 +200,7 @@ export interface ObjectiveDef {
   description: string;
   targetTab: WorkspaceTab;
   completedWhenFlag: string;
-  hints: [string, string, string]; // 3-tier hint system!
+  hints: [string, string, string];
 }
 
 export interface GameNotification {
@@ -188,6 +209,42 @@ export interface GameNotification {
   body: string;
   tab?: WorkspaceTab;
   createdAt: number;
+}
+
+export interface CaseJournalEntry {
+  id: string;
+  act: number;
+  timestamp: string;
+  title: string;
+  detail: string;
+  tag: 'lead' | 'confession' | 'identity' | 'clue';
+}
+
+export interface IncomingCallEvent {
+  recordingId: string;
+  callerId: string;
+  callerName: string;
+  subtitle: string;
+}
+
+export interface ZoeyPhotoItem {
+  id: string;
+  title: string;
+  date: string;
+  location: string;
+  image: string;
+  camera: string;
+  gps: string;
+  exifNote: string;
+  clueHighlight: string;
+}
+
+export interface ZoeyNoteItem {
+  id: string;
+  title: string;
+  date: string;
+  body: string[];
+  pinned?: boolean;
 }
 
 export interface SaveSlotPayload {
@@ -207,11 +264,17 @@ export interface SerializedGameState {
   inspectedUvIds: string[];
   solvedConnections: string[];
   solvedAudioClues: string[];
+  heardCalls: string[];
   inspectedHotspots: string[];
+  inspectedZoeyPhotos: string[];
+  boardPositions: Record<string, { x: number; y: number }>;
+  caseJournal: CaseJournalEntry[];
+  seenActs: number[];
   chatLogs: Record<string, ChatMessageItem[]>;
   activeChatNodes: Record<string, string | null>;
   visitedNodes: string[];
   unreadThreads: string[];
+  unlockedThreads: string[];
   unlockedEndings: EndingId[];
   activeEnding: EndingId | null;
   playtimeSeconds: number;

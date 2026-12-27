@@ -14,7 +14,13 @@ export const AVAILABLE_ASSETS = {
     "./assets/images/portraits/valeria.jpg",
     "./assets/images/portraits/zoey.jpg"
   ],
-  "music": [],
+  "music": [
+    "./assets/audio/music/boathouse_stealth.mp3",
+    "./assets/audio/music/ghost_of_victoria.mp3",
+    "./assets/audio/music/midnight_investigation.mp3",
+    "./assets/audio/music/riverstone_rain.mp3",
+    "./assets/audio/music/vault8_terminal.mp3"
+  ],
   "voices": [
     "./assets/audio/voices/call_amanda_truth.wav",
     "./assets/audio/voices/call_max_arrival.wav",

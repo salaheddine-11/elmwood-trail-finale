@@ -1,10 +1,13 @@
 import { create } from 'zustand';
 import {
+  AudioVolumes,
+  CaseJournalEntry,
   ChatChoice,
   ChatMessageItem,
   EndingId,
   GameNotification,
   GameScreen,
+  IncomingCallEvent,
   SaveSlotPayload,
   SerializedGameState,
   TypingSpeed,
@@ -16,15 +19,44 @@ import { ACT_TITLES, OBJECTIVES } from '../data/storyActs';
 import { INTERACTIVE_SCENES } from '../data/scenesData';
 import { audioEngine } from './audioEngine';
 
+// Active delivery timers tracked globally so startNewGame / loadFromSlot cancel them cleanly!
+const activeTimeouts = new Set<number>();
+
+function scheduleTimeout(fn: () => void, ms: number) {
+  const id = window.setTimeout(() => {
+    activeTimeouts.delete(id);
+    fn();
+  }, ms);
+  activeTimeouts.add(id);
+  return id;
+}
+
+function clearAllTimeouts() {
+  activeTimeouts.forEach((id) => window.clearTimeout(id));
+  activeTimeouts.clear();
+}
+
+function defaultBoardPositions(): Record<string, { x: number; y: number }> {
+  const pos: Record<string, { x: number; y: number }> = {};
+  for (const e of EVIDENCE_ITEMS) {
+    pos[e.id] = { ...e.pinPosition };
+  }
+  return pos;
+}
+
 function buildInitialSerializedState(): SerializedGameState {
   const chatLogs: Record<string, ChatMessageItem[]> = {};
   const activeChatNodes: Record<string, string | null> = {};
   const unreadThreads: string[] = [];
+  const unlockedThreads: string[] = [];
 
   for (const thread of CHAT_THREADS) {
     chatLogs[thread.id] = [...thread.initialMessages];
     activeChatNodes[thread.id] = thread.startNodeId ?? null;
-    if (thread.id === 'chat_lily') {
+    if (!thread.unlockedByFlag) {
+      unlockedThreads.push(thread.id);
+    }
+    if (thread.id === 'chat_lily' || thread.id === 'chat_unknown_brian') {
       unreadThreads.push(thread.id);
     }
   }
@@ -37,11 +69,27 @@ function buildInitialSerializedState(): SerializedGameState {
     inspectedUvIds: [],
     solvedConnections: [],
     solvedAudioClues: [],
+    heardCalls: [],
     inspectedHotspots: [],
+    inspectedZoeyPhotos: [],
+    boardPositions: defaultBoardPositions(),
+    caseJournal: [
+      {
+        id: 'j_init',
+        act: 1,
+        timestamp: '11:48 PM',
+        title: 'Arrived at Kyle’s Estate Gates',
+        detail:
+          'Max’s GPS tracker led straight to Kyle’s hillside mansion. Lily stepped out of the rain-soaked pines claiming she knows what Kyle’s circle did to Zoey.',
+        tag: 'lead',
+      },
+    ],
+    seenActs: [1],
     chatLogs,
     activeChatNodes,
     visitedNodes: [],
     unreadThreads,
+    unlockedThreads,
     unlockedEndings: [],
     activeEnding: null,
     playtimeSeconds: 0,
@@ -54,15 +102,22 @@ interface GameStore extends SerializedGameState {
   activeSceneId: string;
   selectedAdamThread: string;
   selectedZoeyThread: string;
-  typingThreadId: string | null;
+  typingThreads: string[];
   notifications: GameNotification[];
   hintTierRevealed: Record<string, number>;
   showRecap: boolean;
   showConfrontationModal: boolean;
+  showDossierModal: boolean;
+  dossierFocusCharId: string | null;
+  showSaveModal: boolean;
+  activeActBanner: number | null;
+  activeIncomingCall: IncomingCallEvent | null;
+  activeAudioLabClipId: string;
   typingSpeed: TypingSpeed;
   rainEnabled: boolean;
   subtitlesEnabled: boolean;
   muted: boolean;
+  volumes: AudioVolumes;
   saveSlots: Record<string, SaveSlotPayload>;
 
   // Navigation & UI
@@ -71,9 +126,17 @@ interface GameStore extends SerializedGameState {
   setActiveSceneId: (sceneId: string) => void;
   setShowRecap: (open: boolean) => void;
   setShowConfrontationModal: (open: boolean) => void;
+  openDossier: (charId?: string | null) => void;
+  closeDossier: () => void;
+  setShowSaveModal: (open: boolean) => void;
+  dismissActBanner: () => void;
+  dismissIncomingCall: () => void;
+  acceptIncomingCall: (recordingId: string) => void;
+  setActiveAudioLabClipId: (clipId: string) => void;
   setTypingSpeed: (speed: TypingSpeed) => void;
   setRainEnabled: (enabled: boolean) => void;
   setSubtitlesEnabled: (enabled: boolean) => void;
+  setVolume: (channel: keyof AudioVolumes, value: number) => void;
   toggleMute: () => void;
 
   // Game Lifecycle & Saves
@@ -89,6 +152,10 @@ interface GameStore extends SerializedGameState {
   presentEvidenceInChat: (threadId: string, evidenceId: string) => { ok: boolean; message: string };
   unlockEvidence: (evidenceId: string) => void;
   markUvInspected: (evidenceId: string) => void;
+  markCallHeard: (recordingId: string) => void;
+  markZoeyPhotoInspected: (photoId: string) => void;
+  setBoardPosition: (evidenceId: string, pos: { x: number; y: number }) => void;
+  addJournalEntry: (entry: Omit<CaseJournalEntry, 'id' | 'act' | 'timestamp'>) => void;
   inspectSceneHotspot: (sceneId: string, hotspotId: string) => void;
   tryBoardConnection: (idA: string, idB: string) => { ok: boolean; title: string; text: string };
   solveAudioFrequency: (recordingId: string, flag: string, unlockEvidence?: string) => void;
@@ -122,18 +189,19 @@ export const useGameStore = create<GameStore>((set, get) => {
     if (st.visitedNodes.includes(`${threadId}:${nodeId}`)) return;
 
     const speedDelay =
-      st.typingSpeed === 'instant' ? 40 : st.typingSpeed === 'fast' ? 240 : 620;
+      st.typingSpeed === 'instant' ? 35 : st.typingSpeed === 'fast' ? 220 : 580;
 
     set((s) => ({
-      typingThreadId: threadId,
+      typingThreads: s.typingThreads.includes(threadId)
+        ? s.typingThreads
+        : [...s.typingThreads, threadId],
       visitedNodes: [...s.visitedNodes, `${threadId}:${nodeId}`],
       activeChatNodes: { ...s.activeChatNodes, [threadId]: nodeId },
     }));
 
-    // Deliver node messages smoothly with typing feel
     node.messages.forEach((msg, idx) => {
-      const wait = idx === 0 && msg.sender === 'adam' ? 60 : speedDelay * (idx + 1);
-      window.setTimeout(() => {
+      const wait = idx === 0 && msg.sender === 'adam' ? 50 : speedDelay * (idx + 1);
+      scheduleTimeout(() => {
         set((s) => {
           const existing = s.chatLogs[threadId] || [];
           if (existing.some((m) => m.id === msg.id)) return s;
@@ -142,14 +210,18 @@ export const useGameStore = create<GameStore>((set, get) => {
           const isLast = idx === node.messages.length - 1;
           return {
             chatLogs: nextLogs,
-            typingThreadId: isLast ? null : s.typingThreadId,
+            typingThreads: isLast
+              ? s.typingThreads.filter((id) => id !== threadId)
+              : s.typingThreads,
           };
         });
 
         if (idx === node.messages.length - 1) {
-          // Apply node side-effects
           if (node.unlockEvidence) {
             node.unlockEvidence.forEach((eid) => get().unlockEvidence(eid));
+          }
+          if (node.journalEntry) {
+            get().addJournalEntry(node.journalEntry);
           }
           if (node.unlockFlags) {
             Object.entries(node.unlockFlags).forEach(([k, v]) => get().setFlag(k, v));
@@ -169,17 +241,43 @@ export const useGameStore = create<GameStore>((set, get) => {
 
   const evaluateActTriggers = () => {
     const state = get();
+
+    // 1. Check newly unlocked threads and mark them unread automatically!
+    for (const thread of CHAT_THREADS) {
+      if (
+        thread.unlockedByFlag &&
+        state.flags[thread.unlockedByFlag] &&
+        !state.unlockedThreads.includes(thread.id)
+      ) {
+        set((s) => ({
+          unlockedThreads: [...s.unlockedThreads, thread.id],
+          unreadThreads: s.unreadThreads.includes(thread.id)
+            ? s.unreadThreads
+            : [...s.unreadThreads, thread.id],
+        }));
+      }
+    }
+
+    // 2. Fire actTriggers WITHOUT clobbering any unresolved choice/confrontation node
     for (const thread of CHAT_THREADS) {
       if (!thread.actTriggers) continue;
+      const curNodeId = get().activeChatNodes[thread.id];
+      const curNode = curNodeId ? thread.nodes[curNodeId] : null;
+      const hasUnresolvedInteraction = Boolean(
+        curNode && (curNode.choices?.length || curNode.confrontation)
+      );
+      if (hasUnresolvedInteraction) continue;
+
       for (const trig of thread.actTriggers) {
         const key = `${thread.id}:${trig.nodeId}`;
-        if (state.flags[trig.requiredFlag] && !state.visitedNodes.includes(key)) {
+        if (get().flags[trig.requiredFlag] && !get().visitedNodes.includes(key)) {
           set((s) => ({
             unreadThreads: s.unreadThreads.includes(thread.id)
               ? s.unreadThreads
               : [...s.unreadThreads, thread.id],
           }));
           applyNodeEntry(thread.id, trig.nodeId);
+          break;
         }
       }
     }
@@ -192,20 +290,31 @@ export const useGameStore = create<GameStore>((set, get) => {
     activeSceneId: 'scene_boathouse',
     selectedAdamThread: 'chat_lily',
     selectedZoeyThread: 'zoey_chat_damon',
-    typingThreadId: null,
+    typingThreads: [],
     notifications: [],
     hintTierRevealed: {},
     showRecap: false,
     showConfrontationModal: false,
+    showDossierModal: false,
+    dossierFocusCharId: null,
+    showSaveModal: false,
+    activeActBanner: null,
+    activeIncomingCall: null,
+    activeAudioLabClipId: 'call_max_arrival',
     typingSpeed: 'fast',
     rainEnabled: true,
     subtitlesEnabled: true,
     muted: false,
+    volumes: audioEngine.getVolumes(),
     saveSlots: {},
 
     setScreen: (screen) => {
       audioEngine.unlock();
-      if (screen === 'menu') audioEngine.setMood('menu');
+      if (screen === 'menu') {
+        audioEngine.stopVoice();
+        audioEngine.stopRingtone();
+        audioEngine.setMood('menu');
+      }
       if (screen === 'playing') audioEngine.setMood('investigation');
       if (screen === 'ending') audioEngine.setMood('epilogue');
       set({ screen });
@@ -216,8 +325,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       audioEngine.playSfx('click');
       if (tab === 'browser') audioEngine.setMood('vault8');
       else if (tab === 'scene') {
-        const scene = INTERACTIVE_SCENES.find((sc) => sc.id === get().activeSceneId);
-        audioEngine.setMood(scene?.mood ?? 'boathouse');
+        const sc = INTERACTIVE_SCENES.find((x) => x.id === get().activeSceneId);
+        audioEngine.setMood(sc?.mood ?? 'boathouse');
       } else {
         audioEngine.setMood('investigation');
       }
@@ -225,16 +334,57 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     setActiveSceneId: (sceneId) => {
-      const scene = INTERACTIVE_SCENES.find((sc) => sc.id === sceneId);
-      if (scene) audioEngine.setMood(scene.mood);
+      const sc = INTERACTIVE_SCENES.find((x) => x.id === sceneId);
+      if (sc) audioEngine.setMood(sc.mood);
       set({ activeSceneId: sceneId });
     },
 
     setShowRecap: (open) => set({ showRecap: open }),
     setShowConfrontationModal: (open) => set({ showConfrontationModal: open }),
+
+    openDossier: (charId = null) => {
+      audioEngine.playSfx('click');
+      set({ showDossierModal: true, dossierFocusCharId: charId });
+    },
+    closeDossier: () => set({ showDossierModal: false }),
+
+    setShowSaveModal: (open) => {
+      if (open) get().refreshSaveSlots();
+      set({ showSaveModal: open });
+    },
+
+    dismissActBanner: () => set({ activeActBanner: null }),
+
+    dismissIncomingCall: () => {
+      audioEngine.stopRingtone();
+      set({ activeIncomingCall: null });
+    },
+
+    acceptIncomingCall: (recordingId) => {
+      audioEngine.stopRingtone();
+      audioEngine.playSfx('call_connect');
+      get().markCallHeard(recordingId);
+      set({
+        activeIncomingCall: null,
+        activeAudioLabClipId: recordingId,
+      });
+    },
+
+    setActiveAudioLabClipId: (clipId) => set({ activeAudioLabClipId: clipId }),
     setTypingSpeed: (typingSpeed) => set({ typingSpeed }),
-    setRainEnabled: (rainEnabled) => set({ rainEnabled }),
+
+    setRainEnabled: (rainEnabled) => {
+      audioEngine.setRainAudio(rainEnabled);
+      set({ rainEnabled });
+    },
+
     setSubtitlesEnabled: (subtitlesEnabled) => set({ subtitlesEnabled }),
+
+    setVolume: (channel, value) => {
+      const clamped = Math.max(0, Math.min(1, value));
+      audioEngine.setVolumes({ [channel]: clamped });
+      set((s) => ({ volumes: { ...s.volumes, [channel]: clamped } }));
+    },
 
     toggleMute: () => {
       const next = !get().muted;
@@ -243,8 +393,13 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     startNewGame: () => {
+      clearAllTimeouts();
+      audioEngine.stopVoice();
+      audioEngine.stopRingtone();
       audioEngine.unlock();
       audioEngine.setMood('investigation');
+      audioEngine.playSfx('act_sting');
+
       const fresh = buildInitialSerializedState();
       set({
         ...fresh,
@@ -253,15 +408,20 @@ export const useGameStore = create<GameStore>((set, get) => {
         activeSceneId: 'scene_boathouse',
         selectedAdamThread: 'chat_lily',
         selectedZoeyThread: 'zoey_chat_damon',
-        typingThreadId: null,
+        typingThreads: [],
         notifications: [],
         hintTierRevealed: {},
         showConfrontationModal: false,
+        showDossierModal: false,
+        showSaveModal: false,
+        activeActBanner: 1,
+        activeIncomingCall: null,
+        activeAudioLabClipId: 'call_max_arrival',
       });
-      // Kick off Lily's opening message
-      window.setTimeout(() => {
+
+      scheduleTimeout(() => {
         applyNodeEntry('chat_lily', 'lily_act1_start');
-      }, 350);
+      }, 450);
     },
 
     saveToSlot: async (slotId) => {
@@ -275,11 +435,17 @@ export const useGameStore = create<GameStore>((set, get) => {
         inspectedUvIds: s.inspectedUvIds,
         solvedConnections: s.solvedConnections,
         solvedAudioClues: s.solvedAudioClues,
+        heardCalls: s.heardCalls,
         inspectedHotspots: s.inspectedHotspots,
+        inspectedZoeyPhotos: s.inspectedZoeyPhotos,
+        boardPositions: s.boardPositions,
+        caseJournal: s.caseJournal,
+        seenActs: s.seenActs,
         chatLogs: s.chatLogs,
         activeChatNodes: s.activeChatNodes,
         visitedNodes: s.visitedNodes,
         unreadThreads: s.unreadThreads,
+        unlockedThreads: s.unlockedThreads,
         unlockedEndings: s.unlockedEndings,
         activeEnding: s.activeEnding,
         playtimeSeconds: s.playtimeSeconds,
@@ -299,14 +465,18 @@ export const useGameStore = create<GameStore>((set, get) => {
         try {
           localStorage.setItem(`${LOCAL_STORAGE_PREFIX}${slotId}`, JSON.stringify(payload));
         } catch {
-          // ignore storage quota
+          // ignore
         }
       }
       set((prev) => ({ saveSlots: { ...prev.saveSlots, [slotId]: payload } }));
     },
 
     loadFromSlot: async (slotId) => {
+      clearAllTimeouts();
+      audioEngine.stopVoice();
+      audioEngine.stopRingtone();
       audioEngine.unlock();
+
       let payload: SaveSlotPayload | null = null;
       if (window.elmwoodDesktop) {
         const res = await window.elmwoodDesktop.loadSlot(slotId);
@@ -316,13 +486,25 @@ export const useGameStore = create<GameStore>((set, get) => {
         if (raw) payload = JSON.parse(raw);
       }
       if (!payload) return;
-      audioEngine.setMood('investigation');
-      set({
+
+      const defaults = buildInitialSerializedState();
+      const merged: SerializedGameState = {
+        ...defaults,
         ...payload.state,
-        screen: payload.state.activeEnding ? 'ending' : 'playing',
+        boardPositions: { ...defaults.boardPositions, ...(payload.state.boardPositions || {}) },
+      };
+
+      audioEngine.setMood(merged.activeEnding ? 'epilogue' : 'investigation');
+      set({
+        ...merged,
+        screen: merged.activeEnding ? 'ending' : 'playing',
         activeTab: 'workstation',
-        typingThreadId: null,
+        typingThreads: [],
         showConfrontationModal: false,
+        showDossierModal: false,
+        showSaveModal: false,
+        activeActBanner: null,
+        activeIncomingCall: null,
       });
     },
 
@@ -383,6 +565,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         Object.entries(choice.setFlags).forEach(([k, v]) => get().setFlag(k, v));
       }
       applyNodeEntry(threadId, choice.nextNodeId);
+      // Re-evaluate queued triggers once a choice resolves
+      scheduleTimeout(() => evaluateActTriggers(), 900);
     },
 
     presentEvidenceInChat: (threadId, evidenceId) => {
@@ -422,6 +606,51 @@ export const useGameStore = create<GameStore>((set, get) => {
       get().saveToSlot('autosave');
     },
 
+    markCallHeard: (recordingId) => {
+      set((s) =>
+        s.heardCalls.includes(recordingId) ? s : { heardCalls: [...s.heardCalls, recordingId] }
+      );
+    },
+
+    markZoeyPhotoInspected: (photoId) => {
+      set((s) =>
+        s.inspectedZoeyPhotos.includes(photoId)
+          ? s
+          : { inspectedZoeyPhotos: [...s.inspectedZoeyPhotos, photoId] }
+      );
+    },
+
+    setBoardPosition: (evidenceId, pos) => {
+      set((s) => ({
+        boardPositions: {
+          ...s.boardPositions,
+          [evidenceId]: {
+            x: Math.max(10, Math.min(88, pos.x)),
+            y: Math.max(18, Math.min(86, pos.y)),
+          },
+        },
+      }));
+    },
+
+    addJournalEntry: (entry) => {
+      set((s) => {
+        if (s.caseJournal.some((j) => j.title === entry.title)) return s;
+        const times = ['11:54 PM', '12:18 AM', '12:55 AM', '01:44 AM', '02:55 AM'];
+        const ts = times[Math.min(times.length - 1, s.currentAct)];
+        return {
+          caseJournal: [
+            {
+              ...entry,
+              id: `j_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+              act: s.currentAct,
+              timestamp: ts,
+            },
+            ...s.caseJournal,
+          ],
+        };
+      });
+    },
+
     inspectSceneHotspot: (sceneId, hotspotId) => {
       const scene = INTERACTIVE_SCENES.find((sc) => sc.id === sceneId);
       if (!scene) return;
@@ -436,12 +665,16 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (hs.unlockEvidence) get().unlockEvidence(hs.unlockEvidence);
       if (hs.unlockFlag) get().setFlag(hs.unlockFlag, true);
 
-      // Check if all hotspots in this scene are inspected
       const updated = get().inspectedHotspots;
       const allDone = scene.hotspots.every((h) => updated.includes(h.id));
       if (allDone && !get().flags[scene.completionFlag]) {
         get().setFlag(scene.completionFlag, true);
         audioEngine.playSfx('unlock');
+        get().addJournalEntry({
+          title: `Scene Cleared: ${scene.title}`,
+          detail: scene.completionText,
+          tag: 'clue',
+        });
         get().pushNotification(
           `Scene Complete: ${scene.title}`,
           scene.completionText,
@@ -461,7 +694,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         return {
           ok: false,
           title: 'No Direct Link',
-          text: 'Those two pieces of evidence don’t directly prove a deduction yet. Check your active objective or inspect UV secrets on your Desk.',
+          text: 'Those two exhibits don’t form a direct deduction yet. Check your active lead or scan exhibits under UV light on your Desk.',
         };
       }
       if (get().solvedConnections.includes(match.id)) {
@@ -472,6 +705,11 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (match.unlockEvidence) {
         match.unlockEvidence.forEach((eid) => get().unlockEvidence(eid));
       }
+      get().addJournalEntry({
+        title: match.deductionTitle,
+        detail: match.deductionText,
+        tag: 'clue',
+      });
       get().setFlag(match.unlockFlag, true);
       get().pushNotification(`BREAKTHROUGH: ${match.deductionTitle}`, match.deductionText, 'workstation');
       get().saveToSlot('autosave');
@@ -489,18 +727,59 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     setFlag: (key, value) => {
+      const prevAct = get().currentAct;
+      const hadFlag = Boolean(get().flags[key]);
+
       set((s) => {
         const nextFlags = { ...s.flags, [key]: value };
         const nextAct = Math.max(s.currentAct, computeActFromFlags(nextFlags));
         let nextSceneId = s.activeSceneId;
         if (key === 'vault8_terminal_cracked') nextSceneId = 'scene_ada_flashback';
         if (key === 'deduced_harbor_location') nextSceneId = 'scene_harbor_pump';
+
+        const showBanner = nextAct > prevAct && !s.seenActs.includes(nextAct);
         return {
           flags: nextFlags,
           currentAct: nextAct,
           activeSceneId: nextSceneId,
+          activeActBanner: showBanner ? nextAct : s.activeActBanner,
+          seenActs: showBanner ? [...s.seenActs, nextAct] : s.seenActs,
         };
       });
+
+      if (get().currentAct > prevAct) {
+        audioEngine.playSfx('act_sting');
+      }
+
+      // Trigger Live Incoming Call Ring Overlay on key story milestones!
+      if (!hadFlag && value === true) {
+        if (key === 'vault8_terminal_cracked') {
+          scheduleTimeout(() => {
+            audioEngine.startRingtone();
+            set({
+              activeIncomingCall: {
+                recordingId: 'call_valeria_vault8',
+                callerId: 'valeria',
+                callerName: 'Valeria Alvarez',
+                subtitle: 'Encrypted Vault8 VoIP • Incoming Call',
+              },
+            });
+          }, 900);
+        } else if (key === 'deduced_unknown_is_brian') {
+          scheduleTimeout(() => {
+            audioEngine.startRingtone();
+            set({
+              activeIncomingCall: {
+                recordingId: 'call_amanda_truth',
+                callerId: 'amanda',
+                callerName: 'Amanda Lane',
+                subtitle: 'Wife • Urgent Incoming Call',
+              },
+            });
+          }, 2600);
+        }
+      }
+
       evaluateActTriggers();
     },
 
@@ -522,14 +801,16 @@ export const useGameStore = create<GameStore>((set, get) => {
       set((s) => ({
         notifications: [...s.notifications.slice(-2), { id, title, body, tab, createdAt: Date.now() }],
       }));
-      window.setTimeout(() => {
+      scheduleTimeout(() => {
         get().dismissNotification(id);
       }, 7500);
     },
 
     triggerEnding: (endingId) => {
+      audioEngine.stopVoice();
+      audioEngine.stopRingtone();
       audioEngine.setMood(endingId === 'true_light' ? 'epilogue' : 'tension');
-      audioEngine.playSfx('unlock');
+      audioEngine.playSfx('act_sting');
       set((s) => ({
         activeEnding: endingId,
         screen: 'ending',

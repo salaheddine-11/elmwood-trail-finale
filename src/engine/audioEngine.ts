@@ -1,33 +1,53 @@
-import { MusicMood } from './types';
+import { AudioVolumes, MusicMood } from './types';
 import { AVAILABLE_ASSET_SET } from '../generated/assetManifest';
 
 /**
- * Hybrid Audio Engine:
- * - Automatically plays drop-in Lyria 4 music (.mp3/.wav in public/assets/audio/music/)
- *   and Gemini 3.8 Flash TTS voice clips (public/assets/audio/voices/) whenever present.
- * - Seamlessly falls back to a handcrafted Web Audio API Neo-Noir soundscape (rain,
- *   moody minor-key ambient pads, tactile phone chimes, typing ticks, pin snaps, CRT glitch)
- *   so the game sounds rich and atmospheric out of the box even before manual audio drops!
+ * Studio-Grade Hybrid Noir Audio Engine:
+ * - Guards against redundant same-mood restarts (switching tabs never restarts music!)
+ * - Smooth 1-second music crossfading between Lyria 4 48kHz stereo tracks
+ * - Automatic music ducking (to 28%) whenever a Gemini 3.8 Flash TTS voice call plays
+ * - Real HTMLAudioElement playback timing & click-to-scrub seeking for Audio Forensics Lab
+ * - Web Audio incoming call ringtone, DTMF keypad tones, Act title-card sting, and bandpass tuner feedback
+ * - Rain bed synced to user's rainEnabled toggle
  */
 
-const MUSIC_FILE_MAP: Record<MusicMood, string> = {
-  menu: './assets/audio/music/riverstone_rain.mp3',
-  investigation: './assets/audio/music/midnight_investigation.mp3',
-  boathouse: './assets/audio/music/boathouse_stealth.mp3',
-  vault8: './assets/audio/music/vault8_terminal.mp3',
-  flashback: './assets/audio/music/ghost_of_victoria.mp3',
-  tension: './assets/audio/music/harbor_confrontation.mp3',
-  epilogue: './assets/audio/music/trails_end.mp3',
+const MUSIC_FILE_MAP: Record<MusicMood, string[]> = {
+  menu: ['./assets/audio/music/riverstone_rain.mp3'],
+  investigation: ['./assets/audio/music/midnight_investigation.mp3'],
+  boathouse: ['./assets/audio/music/boathouse_stealth.mp3'],
+  vault8: ['./assets/audio/music/vault8_terminal.mp3'],
+  flashback: ['./assets/audio/music/ghost_of_victoria.mp3'],
+  tension: [
+    './assets/audio/music/harbor_confrontation.mp3',
+    './assets/audio/music/boathouse_stealth.mp3',
+  ],
+  epilogue: [
+    './assets/audio/music/trails_end.mp3',
+    './assets/audio/music/ghost_of_victoria.mp3',
+  ],
 };
 
 const MOOD_CHORDS: Record<MusicMood, number[]> = {
-  menu: [110, 130.81, 164.81, 196.0],        // Am7 moody
-  investigation: [98, 116.54, 146.83, 174.61], // Gm7 nocturnal
-  boathouse: [82.41, 98.0, 123.47, 155.56],    // Em(maj7) suspense
-  vault8: [73.42, 87.31, 110.0, 138.59],       // Dm/C# eerie
-  flashback: [130.81, 155.56, 196.0, 233.08],  // Cm7 nostalgic
-  tension: [87.31, 103.83, 130.81, 155.56],    // Fm7 urgent
-  epilogue: [146.83, 185.0, 220.0, 277.18],    // Dmaj7 warm dawn
+  menu: [110, 130.81, 164.81, 196.0],
+  investigation: [98, 116.54, 146.83, 174.61],
+  boathouse: [82.41, 98.0, 123.47, 155.56],
+  vault8: [73.42, 87.31, 110.0, 138.59],
+  flashback: [130.81, 155.56, 196.0, 233.08],
+  tension: [87.31, 103.83, 130.81, 155.56],
+  epilogue: [146.83, 185.0, 220.0, 277.18],
+};
+
+const DTMF_FREQS: Record<string, [number, number]> = {
+  '1': [697, 1209],
+  '2': [697, 1336],
+  '3': [697, 1477],
+  '4': [770, 1209],
+  '5': [770, 1336],
+  '6': [770, 1477],
+  '7': [852, 1209],
+  '8': [852, 1336],
+  '9': [852, 1477],
+  '0': [941, 1336],
 };
 
 class NoirAudioEngine {
@@ -35,14 +55,22 @@ class NoirAudioEngine {
   private masterGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
-  private rainNode: AudioNode | null = null;
+  private rainGainNode: GainNode | null = null;
   private padOscillators: OscillatorNode[] = [];
+
   private htmlMusic: HTMLAudioElement | null = null;
+  private currentMusicUrl: string | null = null;
+  private crossfadeTimer: number | null = null;
+
   private htmlVoice: HTMLAudioElement | null = null;
+  private voiceDuckFactor = 1.0;
+
+  private ringtoneTimer: number | null = null;
 
   private currentMood: MusicMood = 'menu';
-  private volumes = { master: 0.72, music: 0.52, sfx: 0.78, voice: 0.92 };
+  private volumes: AudioVolumes = { master: 0.78, music: 0.52, sfx: 0.78, voice: 0.95 };
   private muted = false;
+  private rainEnabled = true;
   private initialized = false;
 
   public unlock() {
@@ -53,7 +81,9 @@ class NoirAudioEngine {
       return;
     }
     try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
       this.musicGain = this.ctx.createGain();
@@ -66,20 +96,38 @@ class NoirAudioEngine {
       this.applyVolumes();
       this.startRainBed();
       this.initialized = true;
-      this.setMood(this.currentMood);
+      const targetMood = this.currentMood;
+      this.currentMood = '' as MusicMood; // force initial start
+      this.setMood(targetMood);
     } catch {
       // Headless or restricted audio environment
     }
   }
 
-  public setVolumes(partial: Partial<typeof this.volumes>) {
+  public setVolumes(partial: Partial<AudioVolumes>) {
     this.volumes = { ...this.volumes, ...partial };
     this.applyVolumes();
+  }
+
+  public getVolumes(): AudioVolumes {
+    return { ...this.volumes };
   }
 
   public setMuted(muted: boolean) {
     this.muted = muted;
     this.applyVolumes();
+  }
+
+  public setRainAudio(enabled: boolean) {
+    this.rainEnabled = enabled;
+    if (this.rainGainNode && this.ctx) {
+      this.rainGainNode.gain.setTargetAtTime(enabled ? 0.14 : 0.0, this.ctx.currentTime, 0.25);
+    }
+  }
+
+  private targetMusicVolume(): number {
+    if (this.muted) return 0;
+    return Math.max(0, Math.min(1, this.volumes.master * this.volumes.music * this.voiceDuckFactor));
   }
 
   private applyVolumes() {
@@ -88,13 +136,17 @@ class NoirAudioEngine {
       this.masterGain.gain.setTargetAtTime(m, this.ctx.currentTime, 0.08);
     }
     if (this.musicGain && this.ctx) {
-      this.musicGain.gain.setTargetAtTime(this.volumes.music, this.ctx.currentTime, 0.12);
+      this.musicGain.gain.setTargetAtTime(
+        this.volumes.music * this.voiceDuckFactor,
+        this.ctx.currentTime,
+        0.15
+      );
     }
     if (this.sfxGain && this.ctx) {
       this.sfxGain.gain.setTargetAtTime(this.volumes.sfx, this.ctx.currentTime, 0.05);
     }
     if (this.htmlMusic) {
-      this.htmlMusic.volume = Math.max(0, Math.min(1, m * this.volumes.music));
+      this.htmlMusic.volume = this.targetMusicVolume();
     }
     if (this.htmlVoice) {
       this.htmlVoice.volume = Math.max(0, Math.min(1, m * this.volumes.voice));
@@ -106,13 +158,15 @@ class NoirAudioEngine {
     const bufferSize = this.ctx.sampleRate * 3;
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
-    let b0 = 0, b1 = 0, b2 = 0;
+    let b0 = 0,
+      b1 = 0,
+      b2 = 0;
     for (let i = 0; i < bufferSize; i++) {
       const white = Math.random() * 2 - 1;
       b0 = 0.997 * b0 + white * 0.029;
       b1 = 0.985 * b1 + white * 0.032;
-      b2 = 0.950 * b2 + white * 0.048;
-      data[i] = (b0 + b1 + b2) * 0.16;
+      b2 = 0.95 * b2 + white * 0.048;
+      data[i] = (b0 + b1 + b2) * 0.14;
     }
 
     const noise = this.ctx.createBufferSource();
@@ -121,17 +175,16 @@ class NoirAudioEngine {
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.value = 850;
-    filter.Q.value = 0.6;
+    filter.frequency.value = 820;
+    filter.Q.value = 0.65;
 
-    const rainGain = this.ctx.createGain();
-    rainGain.gain.value = 0.22;
+    this.rainGainNode = this.ctx.createGain();
+    this.rainGainNode.gain.value = this.rainEnabled ? 0.14 : 0.0;
 
     noise.connect(filter);
-    filter.connect(rainGain);
-    rainGain.connect(this.musicGain);
+    filter.connect(this.rainGainNode);
+    this.rainGainNode.connect(this.musicGain);
     noise.start();
-    this.rainNode = noise;
   }
 
   private stopSynthPads() {
@@ -157,7 +210,7 @@ class NoirAudioEngine {
 
     const padGain = this.ctx.createGain();
     padGain.gain.setValueAtTime(0.001, this.ctx.currentTime);
-    padGain.gain.linearRampToValueAtTime(0.09, this.ctx.currentTime + 1.8);
+    padGain.gain.linearRampToValueAtTime(0.08, this.ctx.currentTime + 1.6);
 
     padFilter.connect(padGain);
     padGain.connect(this.musicGain);
@@ -183,32 +236,86 @@ class NoirAudioEngine {
     return null;
   }
 
-  public async setMood(mood: MusicMood) {
-    this.currentMood = mood;
-    if (!this.initialized) return;
+  private resolveMoodMusic(mood: MusicMood): string | null {
+    const candidates = MUSIC_FILE_MAP[mood] || [];
+    for (const c of candidates) {
+      const resolved = this.resolveAudioAsset(c);
+      if (resolved) return resolved;
+    }
+    return null;
+  }
 
-    const resolvedUrl = this.resolveAudioAsset(MUSIC_FILE_MAP[mood]);
-    if (this.htmlMusic) {
-      this.htmlMusic.pause();
-      this.htmlMusic = null;
+  private crossfadeToAudio(nextUrl: string) {
+    const prevAudio = this.htmlMusic;
+    const nextAudio = new Audio(nextUrl);
+    nextAudio.loop = true;
+    nextAudio.volume = 0;
+
+    if (this.crossfadeTimer) {
+      window.clearInterval(this.crossfadeTimer);
+      this.crossfadeTimer = null;
+    }
+
+    nextAudio
+      .play()
+      .then(() => {
+        this.stopSynthPads();
+        this.htmlMusic = nextAudio;
+        this.currentMusicUrl = nextUrl;
+
+        const steps = 16;
+        let step = 0;
+        const startPrevVol = prevAudio ? prevAudio.volume : 0;
+
+        this.crossfadeTimer = window.setInterval(() => {
+          step++;
+          const t = Math.min(1, step / steps);
+          const target = this.targetMusicVolume();
+          if (nextAudio) nextAudio.volume = target * t;
+          if (prevAudio) prevAudio.volume = Math.max(0, startPrevVol * (1 - t));
+          if (step >= steps) {
+            if (prevAudio) prevAudio.pause();
+            if (this.crossfadeTimer) {
+              window.clearInterval(this.crossfadeTimer);
+              this.crossfadeTimer = null;
+            }
+          }
+        }, 65);
+      })
+      .catch(() => {
+        this.startSynthMood(this.currentMood);
+      });
+  }
+
+  public async setMood(mood: MusicMood) {
+    if (!this.initialized) {
+      this.currentMood = mood;
+      return;
+    }
+
+    const resolvedUrl = this.resolveMoodMusic(mood);
+
+    // Prevent restarting the exact same track when switching tabs!
+    if (mood === this.currentMood && (this.htmlMusic || this.padOscillators.length > 0)) {
+      return;
+    }
+    this.currentMood = mood;
+
+    if (resolvedUrl && resolvedUrl === this.currentMusicUrl && this.htmlMusic && !this.htmlMusic.paused) {
+      return;
     }
 
     if (!resolvedUrl) {
+      if (this.htmlMusic) {
+        this.htmlMusic.pause();
+        this.htmlMusic = null;
+        this.currentMusicUrl = null;
+      }
       this.startSynthMood(mood);
       return;
     }
 
-    // Play drop-in Lyria music file; fall back to Web Audio Noir pad if decode fails
-    try {
-      const audio = new Audio(resolvedUrl);
-      audio.loop = true;
-      audio.volume = this.muted ? 0 : this.volumes.master * this.volumes.music;
-      await audio.play();
-      this.stopSynthPads();
-      this.htmlMusic = audio;
-    } catch {
-      this.startSynthMood(mood);
-    }
+    this.crossfadeToAudio(resolvedUrl);
   }
 
   public async playVoiceClip(
@@ -224,15 +331,42 @@ class NoirAudioEngine {
     }
     try {
       const audio = new Audio(resolvedUrl);
-      audio.volume = this.muted ? 0 : this.volumes.master * this.volumes.voice;
-      audio.onended = () => onEnded?.();
+      audio.volume = this.muted ? 0 : Math.max(0, Math.min(1, this.volumes.master * this.volumes.voice));
+      audio.onended = () => {
+        this.voiceDuckFactor = 1.0;
+        this.applyVolumes();
+        onEnded?.();
+      };
+      this.voiceDuckFactor = 0.26;
+      this.applyVolumes();
       await audio.play();
       this.htmlVoice = audio;
       return 'file';
     } catch {
+      this.voiceDuckFactor = 1.0;
+      this.applyVolumes();
       this.playSfx('call_connect');
       return 'fallback';
     }
+  }
+
+  public getVoicePlaybackState(): { currentTime: number; duration: number; playing: boolean } {
+    if (!this.htmlVoice) {
+      return { currentTime: 0, duration: 0, playing: false };
+    }
+    return {
+      currentTime: this.htmlVoice.currentTime || 0,
+      duration: Number.isFinite(this.htmlVoice.duration) ? this.htmlVoice.duration : 0,
+      playing: !this.htmlVoice.paused && !this.htmlVoice.ended,
+    };
+  }
+
+  public seekVoice(ratio: number) {
+    if (!this.htmlVoice || !Number.isFinite(this.htmlVoice.duration) || this.htmlVoice.duration <= 0) {
+      return;
+    }
+    const clamped = Math.max(0, Math.min(0.99, ratio));
+    this.htmlVoice.currentTime = clamped * this.htmlVoice.duration;
   }
 
   public stopVoice() {
@@ -241,6 +375,76 @@ class NoirAudioEngine {
       this.htmlVoice.currentTime = 0;
       this.htmlVoice = null;
     }
+    this.voiceDuckFactor = 1.0;
+    this.applyVolumes();
+  }
+
+  public startRingtone() {
+    this.stopRingtone();
+    this.unlock();
+    const ringBurst = () => {
+      if (!this.ctx || !this.sfxGain || this.muted) return;
+      const now = this.ctx.currentTime;
+      [440, 480].forEach((freq) => {
+        if (!this.ctx || !this.sfxGain) return;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.08, now + 0.04);
+        g.gain.setValueAtTime(0.08, now + 0.42);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.52);
+      });
+    };
+    ringBurst();
+    this.ringtoneTimer = window.setInterval(ringBurst, 1900);
+  }
+
+  public stopRingtone() {
+    if (this.ringtoneTimer !== null) {
+      window.clearInterval(this.ringtoneTimer);
+      this.ringtoneTimer = null;
+    }
+  }
+
+  public playDtmf(digit: string) {
+    this.unlock();
+    if (!this.ctx || !this.sfxGain || this.muted) return;
+    const pair = DTMF_FREQS[digit] || [520, 940];
+    const now = this.ctx.currentTime;
+    pair.forEach((f) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      g.gain.setValueAtTime(0.09, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    });
+  }
+
+  public playTunerFeedback(clarityPct: number) {
+    if (!this.ctx || !this.sfxGain || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = clarityPct >= 80 ? 'sine' : 'sawtooth';
+    osc.frequency.setValueAtTime(180 + clarityPct * 4.5, now);
+    g.gain.setValueAtTime(clarityPct >= 80 ? 0.07 : 0.025, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.09);
   }
 
   public playSfx(
@@ -254,6 +458,7 @@ class NoirAudioEngine {
       | 'glitch'
       | 'unlock'
       | 'call_connect'
+      | 'act_sting'
   ) {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const now = this.ctx.currentTime;
@@ -267,7 +472,7 @@ class NoirAudioEngine {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(620, now);
         osc.frequency.exponentialRampToValueAtTime(880, now + 0.08);
-        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.setValueAtTime(0.15, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
         osc.start(now);
         osc.stop(now + 0.21);
@@ -276,7 +481,7 @@ class NoirAudioEngine {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(460, now);
         osc.frequency.exponentialRampToValueAtTime(580, now + 0.06);
-        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.setValueAtTime(0.1, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
         osc.start(now);
         osc.stop(now + 0.13);
@@ -284,7 +489,7 @@ class NoirAudioEngine {
       case 'click':
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(320, now);
-        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.setValueAtTime(0.06, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
         osc.start(now);
         osc.stop(now + 0.05);
@@ -312,7 +517,7 @@ class NoirAudioEngine {
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(220, now);
         osc.frequency.setValueAtTime(196, now + 0.14);
-        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.setValueAtTime(0.08, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
         osc.start(now);
         osc.stop(now + 0.37);
@@ -345,6 +550,15 @@ class NoirAudioEngine {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
         osc.start(now);
         osc.stop(now + 0.26);
+        break;
+      case 'act_sting':
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 1.1);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
+        osc.start(now);
+        osc.stop(now + 1.28);
         break;
     }
   }

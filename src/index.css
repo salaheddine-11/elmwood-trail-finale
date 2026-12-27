@@ -56,10 +56,33 @@
   background: rgba(148, 163, 184, 0.55);
 }
 
-/* Subtle cinema vignette + grain */
+/* Subtle cinema vignette + film grain */
 .noir-vignette {
   background: radial-gradient(circle at center, transparent 48%, rgba(4, 7, 12, 0.78) 100%);
   pointer-events: none;
+}
+
+.noir-film-grain {
+  position: relative;
+}
+
+.noir-film-grain::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.045;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+.polaroid-shadow {
+  box-shadow:
+    0 12px 28px -6px rgba(0, 0, 0, 0.78),
+    0 4px 10px -2px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .crt-scanlines {
@@ -87,13 +110,34 @@
 
 @keyframes pulseGlow {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45);
+    box-shadow:
+      0 0 0 0 rgba(225, 29, 72, 0.52),
+      0 0 12px 0 rgba(225, 29, 72, 0.25);
   }
   50% {
-    box-shadow: 0 0 18px 4px rgba(225, 29, 72, 0.28);
+    box-shadow:
+      0 0 22px 5px rgba(225, 29, 72, 0.34),
+      0 0 36px 2px rgba(245, 158, 11, 0.14);
   }
 }
 
 .animate-pulse-crimson {
   animation: pulseGlow 2.4s ease-in-out infinite;
+}
+
+@keyframes radarPing {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.9;
+  }
+  75%, 100% {
+    transform: scale(2.35);
+    opacity: 0;
+  }
+}
+
+.animate-radar-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: radarPing 2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }

@@ -513,8 +513,13 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
     id: 'chat_damon_max',
     phone: 'adam',
     contactId: 'damon',
-    title: 'Max (Damon Reeves)',
+    title: 'Max',
     subtitle: 'Burner Line • Active',
+    dynamicTitle: {
+      flag: 'damon_gave_map',
+      title: 'Damon Reeves (Max)',
+      subtitle: 'Unmasked Ally • Harbor Map Shared',
+    },
     unlockedByFlag: 'deduced_unknown_is_brian',
     initialMessages: [
       {
@@ -578,9 +583,14 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
         ],
         unlockEvidence: ['ev_damon_confession', 'ev_magazine_cutouts'],
         unlockFlags: { damon_gave_map: true, act3_ready_triangulation: true },
+        journalEntry: {
+          title: 'Max Unmasked as Damon Reeves',
+          detail: 'Damon fractured his leg trying to save Zoey on Dec 23. He sent his harbor tunnel overlay to triangulate Zoey’s location.',
+          tag: 'identity',
+        },
         triggerNotification: {
           title: 'Damon’s Map Recovered!',
-          body: 'Connect the 4 Treehouse Magazines with Damon’s Map on your Suspect Board to locate Zoey!',
+          body: 'Connect the 4 Treehouse Magazines with Damon’s Harbor Overlay on your Suspect Board to locate Zoey!',
           tab: 'board',
         },
       },
@@ -596,19 +606,36 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
     contactId: 'brian',
     title: 'Unknown',
     subtitle: 'Encrypted Line • Watching',
+    dynamicTitle: {
+      flag: 'deduced_unknown_is_brian',
+      title: 'Brian Cooper',
+      subtitle: 'Former ADA Partner • Vault8 Architect',
+    },
     initialMessages: [
       {
         id: 'br_init_1',
         sender: 'brian',
-        text: 'Tick tock, Adam. You found Brad’s car. Do you finally see how easily Riverstone buries its dead?',
-        timestamp: '11:59 PM',
+        text: 'You’re late, Detective. The rain is washing away the last trail at Kyle’s estate. Don’t disappoint Victoria twice.',
+        timestamp: '11:44 PM',
       },
     ],
     actTriggers: [
+      { requiredFlag: 'found_boathouse_car', nodeId: 'br_act1_boathouse' },
       { requiredFlag: 'deduced_unknown_is_brian', nodeId: 'br_act3_unmasked' },
       { requiredFlag: 'deduced_harbor_location', nodeId: 'br_act4_invite' },
     ],
     nodes: {
+      br_act1_boathouse: {
+        id: 'br_act1_boathouse',
+        messages: [
+          {
+            id: 'br_m0',
+            sender: 'brian',
+            text: 'Tick tock, Adam. You found Brad’s car under the tarp. Do you finally see how easily Riverstone buries its dead?',
+            timestamp: '11:59 PM',
+          },
+        ],
+      },
       br_act3_unmasked: {
         id: 'br_act3_unmasked',
         messages: [
@@ -632,6 +659,11 @@ export const CHAT_THREADS: ChatThreadConfig[] = [
           },
         ],
         unlockFlags: { brian_unmasked_chat: true },
+        journalEntry: {
+          title: 'Brian Cooper Confirmed as Unknown',
+          detail: 'Brian admitted he built Vault8 to expose Riverstone’s cover-ups and took Zoey to force the truth into the open before 3:15 AM.',
+          tag: 'identity',
+        },
       },
       br_act4_invite: {
         id: 'br_act4_invite',

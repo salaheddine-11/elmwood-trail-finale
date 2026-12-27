@@ -10,6 +10,8 @@ export const INTERACTIVE_SCENES: InteractiveScene[] = [
     image: './assets/images/scenes/boathouse.jpg',
     mood: 'boathouse',
     flashlightMode: true,
+    unlockedByFlag: 'lily_met_at_gate',
+    lockedHint: 'Answer Lily on Adam’s Phone outside Kyle’s gates first so she can guide you past the perimeter.',
     introNarrative: [
       'Lily slips past the rusted padlock with you as freezing rain sheets across the lake.',
       'Your phone’s GPS tracker blinks bright crimson—right inside this timber boathouse. Sweep your flashlight across the dark to inspect every lead before Kyle notices the gate.',
