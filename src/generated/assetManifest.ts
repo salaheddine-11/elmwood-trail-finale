@@ -17,6 +17,8 @@ export const AVAILABLE_ASSETS = {
   "music": [],
   "voices": [
     "./assets/audio/voices/call_amanda_truth.wav",
+    "./assets/audio/voices/call_max_arrival.wav",
+    "./assets/audio/voices/call_rajan_dec23.wav",
     "./assets/audio/voices/call_valeria_vault8.wav",
     "./assets/audio/voices/call_zoey_recovered.wav"
   ]

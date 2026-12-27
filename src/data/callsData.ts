@@ -6,8 +6,8 @@ export const AUDIO_RECORDINGS: AudioRecording[] = [
     title: 'Incoming Call: Max — "Stop the Car"',
     callerId: 'damon',
     dateLabel: 'Feb 26, 2023 • 11:46 PM',
-    durationSec: 28,
-    voiceFile: './assets/audio/voices/call_max_arrival.mp3',
+    durationSec: 22,
+    voiceFile: './assets/audio/voices/call_max_arrival.wav',
     waveformSeed: 17,
     transcript: [
       {
@@ -27,7 +27,7 @@ export const AUDIO_RECORDINGS: AudioRecording[] = [
         line: 'Someone who actually wants Zoey alive. The bracelet signal is coming from the boathouse behind the pines. Don’t go in loud—and don’t trust Kyle for a second.',
       },
       {
-        time: '0:25',
+        time: '0:21',
         speaker: 'System',
         line: '[Call disconnected. A flashlight beam sweeps across the wet hedges ahead...]',
       },
@@ -38,8 +38,8 @@ export const AUDIO_RECORDINGS: AudioRecording[] = [
     title: 'Extracted Recording: Zoey & Rajan (Dec 23)',
     callerId: 'rajan',
     dateLabel: 'Dec 23, 2022 • 10:14 PM',
-    durationSec: 36,
-    voiceFile: './assets/audio/voices/call_rajan_dec23.mp3',
+    durationSec: 27,
+    voiceFile: './assets/audio/voices/call_rajan_dec23.wav',
     unlockedByFlag: 'act2_started',
     waveformSeed: 42,
     hasHiddenFrequency: {
@@ -53,23 +53,23 @@ export const AUDIO_RECORDINGS: AudioRecording[] = [
     },
     transcript: [
       {
-        time: '0:03',
+        time: '0:02',
         speaker: 'Zoey',
         line: 'Rajan? Oh god, are you okay? Lily said Kyle’s guys jumped you—',
         stageDirection: 'Wind rushing past microphone, hurried footsteps on wet gravel',
       },
       {
-        time: '0:10',
+        time: '0:08',
         speaker: 'Rajan',
         line: 'Forget my lip, Zoey, listen to me! Don’t go back to the party. Betty didn’t spill that drink by accident—they know you saw Damon’s notes about Noah!',
       },
       {
-        time: '0:21',
+        time: '0:16',
         speaker: 'Zoey',
         line: 'I’m not going back. Valeria sent me coordinates—she said Vault8 has the proof I need to expose them.',
       },
       {
-        time: '0:29',
+        time: '0:22',
         speaker: 'Rajan',
         line: 'Zoey, NO! Vault8 isn’t on your side! Get off Elmwood Road right now—Zoey?!',
         stageDirection: 'Sharp screech of static; faint rhythmic industrial hum beneath the line',
@@ -81,8 +81,8 @@ export const AUDIO_RECORDINGS: AudioRecording[] = [
     title: 'Encrypted VoIP: Valeria Alvarez (Vault8 Host)',
     callerId: 'valeria',
     dateLabel: 'Feb 27, 2023 • 12:55 AM',
-    durationSec: 34,
-    voiceFile: './assets/audio/voices/call_valeria_vault8.mp3',
+    durationSec: 36,
+    voiceFile: './assets/audio/voices/call_valeria_vault8.wav',
     unlockedByFlag: 'vault8_terminal_cracked',
     waveformSeed: 63,
     transcript: [
@@ -114,8 +114,8 @@ export const AUDIO_RECORDINGS: AudioRecording[] = [
     title: 'Voicemail & Callback: Amanda Lane',
     callerId: 'amanda',
     dateLabel: 'Feb 27, 2023 • 01:40 AM',
-    durationSec: 32,
-    voiceFile: './assets/audio/voices/call_amanda_truth.mp3',
+    durationSec: 28,
+    voiceFile: './assets/audio/voices/call_amanda_truth.wav',
     unlockedByFlag: 'deduced_unknown_is_brian',
     waveformSeed: 81,
     hasHiddenFrequency: {
@@ -134,12 +134,12 @@ export const AUDIO_RECORDINGS: AudioRecording[] = [
         stageDirection: 'Soft, trembling voice; highway rain faintly audible',
       },
       {
-        time: '0:12',
+        time: '0:11',
         speaker: 'Amanda',
         line: 'He told me Brian Cooper was back in Riverstone. And then someone slipped a photo of Jim outside school under our windshield wiper.',
       },
       {
-        time: '0:22',
+        time: '0:20',
         speaker: 'Amanda',
         line: 'I took Jim to my sister’s upstate so you wouldn’t have to choose between your son and the truth again. Finish it, Adam. Don’t make the same deal with Maxwell twice.',
       },
@@ -150,8 +150,8 @@ export const AUDIO_RECORDINGS: AudioRecording[] = [
     title: 'Recovered Voice Memo: Zoey’s Hidden Recording',
     callerId: 'zoey',
     dateLabel: 'Dec 24, 2022 • 03:12 AM',
-    durationSec: 30,
-    voiceFile: './assets/audio/voices/call_zoey_recovered.mp3',
+    durationSec: 35,
+    voiceFile: './assets/audio/voices/call_zoey_recovered.wav',
     unlockedByFlag: 'deduced_harbor_location',
     waveformSeed: 95,
     transcript: [
@@ -162,12 +162,12 @@ export const AUDIO_RECORDINGS: AudioRecording[] = [
         stageDirection: 'Whispering close to mic; distant echoing water drips and metal creaks',
       },
       {
-        time: '0:12',
+        time: '0:13',
         speaker: 'Zoey',
         line: 'The man who brought me here isn’t Kyle. He left food, blankets, and a white rose on the steel table. He said nobody in this town listens until someone disappears.',
       },
       {
-        time: '0:22',
+        time: '0:24',
         speaker: 'Zoey',
         line: 'I can hear the harbor foghorn right above the ceiling. And the big water pumps kicking on at the top of every hour. Please… tell Detective Lane to hurry.',
       },
