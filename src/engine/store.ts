@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import {
+  ActiveView,
   AudioVolumes,
   CaseJournalEntry,
   ChatChoice,
@@ -8,6 +9,7 @@ import {
   GameNotification,
   GameScreen,
   IncomingCallEvent,
+  PrologueChoice,
   SaveSlotPayload,
   SerializedGameState,
   TypingSpeed,
@@ -18,6 +20,62 @@ import { BOARD_CONNECTIONS, EVIDENCE_ITEMS } from '../data/evidenceData';
 import { ACT_TITLES, OBJECTIVES } from '../data/storyActs';
 import { INTERACTIVE_SCENES } from '../data/scenesData';
 import { audioEngine } from './audioEngine';
+
+export const SAVE_SCHEMA_VERSION = 2;
+
+const LOCAL_STORAGE_PREFIX = 'elmwood_ep4_slot_';
+
+const VALID_ACTIVE_VIEWS = new Set<ActiveView>([
+  'prologue',
+  'desk_hub',
+  'adam_phone',
+  'zoey_phone',
+  'scene',
+  'evidence',
+  'board',
+  'browser',
+  'audio',
+]);
+
+export function normalizeActiveView(view: ActiveView | WorkspaceTab): ActiveView {
+  if (view === 'phones' || view === 'workstation') return 'adam_phone';
+  if (view === 'desk') return 'evidence';
+  if (VALID_ACTIVE_VIEWS.has(view as ActiveView)) return view as ActiveView;
+  return 'desk_hub';
+}
+
+function isCompatibleSavePayload(payload: unknown): payload is SaveSlotPayload {
+  if (!payload || typeof payload !== 'object') return false;
+  const p = payload as Partial<SaveSlotPayload>;
+  const version = p.saveVersion ?? p.state?.saveVersion;
+  return (
+    version === SAVE_SCHEMA_VERSION &&
+    Boolean(p.state) &&
+    typeof p.state === 'object' &&
+    typeof p.state.currentAct === 'number'
+  );
+}
+
+function readLocalSlotValidated(slotId: string): SaveSlotPayload | null {
+  const key = `${LOCAL_STORAGE_PREFIX}${slotId}`;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isCompatibleSavePayload(parsed)) {
+      localStorage.removeItem(key);
+      return null;
+    }
+    return parsed;
+  } catch {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // ignore storage errors
+    }
+    return null;
+  }
+}
 
 // Active delivery timers tracked globally so startNewGame / loadFromSlot cancel them cleanly!
 const activeTimeouts = new Set<number>();
@@ -62,6 +120,9 @@ function buildInitialSerializedState(): SerializedGameState {
   }
 
   return {
+    saveVersion: SAVE_SCHEMA_VERSION,
+    prologueCompleted: false,
+    phoneCompareMode: false,
     currentAct: 1,
     flags: {},
     trust: { lily: 0, damon: 0, rajan: 0, amanda: 0 },
@@ -84,7 +145,7 @@ function buildInitialSerializedState(): SerializedGameState {
         tag: 'lead',
       },
     ],
-    seenActs: [1],
+    seenActs: [],
     chatLogs,
     activeChatNodes,
     visitedNodes: [],
@@ -96,8 +157,13 @@ function buildInitialSerializedState(): SerializedGameState {
   };
 }
 
-interface GameStore extends SerializedGameState {
+export interface GameStore extends SerializedGameState {
+  saveVersion: number;
+  prologueCompleted: boolean;
+  phoneCompareMode: boolean;
   screen: GameScreen;
+  activeView: ActiveView;
+  /** Legacy mirror of activeView for backward compatibility */
   activeTab: WorkspaceTab;
   activeSceneId: string;
   selectedAdamThread: string;
@@ -110,6 +176,7 @@ interface GameStore extends SerializedGameState {
   showDossierModal: boolean;
   dossierFocusCharId: string | null;
   showSaveModal: boolean;
+  showNotebookDrawer: boolean;
   activeActBanner: number | null;
   activeIncomingCall: IncomingCallEvent | null;
   activeAudioLabClipId: string;
@@ -122,13 +189,19 @@ interface GameStore extends SerializedGameState {
 
   // Navigation & UI
   setScreen: (screen: GameScreen) => void;
+  setActiveView: (view: ActiveView | WorkspaceTab) => void;
+  /** Legacy alias for setActiveView */
   setActiveTab: (tab: WorkspaceTab) => void;
+  returnToDesk: () => void;
+  togglePhoneCompareMode: (force?: boolean) => void;
+  completePrologue: (choice?: PrologueChoice) => void;
   setActiveSceneId: (sceneId: string) => void;
   setShowRecap: (open: boolean) => void;
   setShowConfrontationModal: (open: boolean) => void;
   openDossier: (charId?: string | null) => void;
   closeDossier: () => void;
   setShowSaveModal: (open: boolean) => void;
+  setShowNotebookDrawer: (open: boolean) => void;
   dismissActBanner: () => void;
   dismissIncomingCall: () => void;
   acceptIncomingCall: (recordingId: string) => void;
@@ -141,7 +214,10 @@ interface GameStore extends SerializedGameState {
 
   // Game Lifecycle & Saves
   startNewGame: () => void;
-  loadFromSlot: (slotId: string) => Promise<void>;
+  hasAutosave: () => boolean;
+  loadAutosave: () => Promise<boolean>;
+  loadSlot: (slotId: string) => Promise<boolean>;
+  loadFromSlot: (slotId: string) => Promise<boolean>;
   saveToSlot: (slotId: string) => Promise<void>;
   refreshSaveSlots: () => Promise<void>;
   tickPlaytime: () => void;
@@ -166,8 +242,6 @@ interface GameStore extends SerializedGameState {
   triggerEnding: (endingId: EndingId) => void;
   getCurrentObjective: () => (typeof OBJECTIVES)[number];
 }
-
-const LOCAL_STORAGE_PREFIX = 'elmwood_ep4_slot_';
 
 function computeActFromFlags(flags: Record<string, boolean | string | number>): number {
   if (flags.deduced_harbor_location) return 4;
@@ -239,10 +313,24 @@ export const useGameStore = create<GameStore>((set, get) => {
     });
   };
 
+  const isActivelyViewingThread = (s: GameStore, threadId: string): boolean => {
+    if (s.screen !== 'playing') return false;
+    if (s.activeView === 'adam_phone' && s.selectedAdamThread === threadId) return true;
+    if (s.activeView === 'zoey_phone' && s.selectedZoeyThread === threadId) return true;
+    if (
+      s.phoneCompareMode &&
+      (s.activeView === 'adam_phone' || s.activeView === 'zoey_phone') &&
+      (s.selectedAdamThread === threadId || s.selectedZoeyThread === threadId)
+    ) {
+      return true;
+    }
+    return false;
+  };
+
   const evaluateActTriggers = () => {
     const state = get();
 
-    // 1. Check newly unlocked threads and mark them unread automatically!
+    // 1. Check newly unlocked threads and mark them unread automatically (unless already viewing)!
     for (const thread of CHAT_THREADS) {
       if (
         thread.unlockedByFlag &&
@@ -251,9 +339,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       ) {
         set((s) => ({
           unlockedThreads: [...s.unlockedThreads, thread.id],
-          unreadThreads: s.unreadThreads.includes(thread.id)
-            ? s.unreadThreads
-            : [...s.unreadThreads, thread.id],
+          unreadThreads:
+            s.unreadThreads.includes(thread.id) || isActivelyViewingThread(s, thread.id)
+              ? s.unreadThreads
+              : [...s.unreadThreads, thread.id],
         }));
       }
     }
@@ -272,9 +361,10 @@ export const useGameStore = create<GameStore>((set, get) => {
         const key = `${thread.id}:${trig.nodeId}`;
         if (get().flags[trig.requiredFlag] && !get().visitedNodes.includes(key)) {
           set((s) => ({
-            unreadThreads: s.unreadThreads.includes(thread.id)
-              ? s.unreadThreads
-              : [...s.unreadThreads, thread.id],
+            unreadThreads:
+              s.unreadThreads.includes(thread.id) || isActivelyViewingThread(s, thread.id)
+                ? s.unreadThreads
+                : [...s.unreadThreads, thread.id],
           }));
           applyNodeEntry(thread.id, trig.nodeId);
           break;
@@ -285,8 +375,12 @@ export const useGameStore = create<GameStore>((set, get) => {
 
   return {
     ...initial,
+    saveVersion: SAVE_SCHEMA_VERSION,
+    prologueCompleted: false,
+    phoneCompareMode: false,
     screen: 'menu',
-    activeTab: 'workstation',
+    activeView: 'desk_hub',
+    activeTab: 'desk_hub',
     activeSceneId: 'scene_boathouse',
     selectedAdamThread: 'chat_lily',
     selectedZoeyThread: 'zoey_chat_damon',
@@ -298,6 +392,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     showDossierModal: false,
     dossierFocusCharId: null,
     showSaveModal: false,
+    showNotebookDrawer: false,
     activeActBanner: null,
     activeIncomingCall: null,
     activeAudioLabClipId: 'call_max_arrival',
@@ -315,22 +410,132 @@ export const useGameStore = create<GameStore>((set, get) => {
         audioEngine.stopRingtone();
         audioEngine.setMood('menu');
       }
-      if (screen === 'playing') audioEngine.setMood('investigation');
+      if (screen === 'playing') {
+        audioEngine.setMood('investigation');
+        audioEngine.setRainAudio(get().rainEnabled);
+      }
       if (screen === 'ending') audioEngine.setMood('epilogue');
-      set({ screen });
+      set({ screen, showNotebookDrawer: false });
     },
 
-    setActiveTab: (tab) => {
+    setActiveView: (rawView) => {
+      const view = normalizeActiveView(rawView);
       audioEngine.unlock();
-      audioEngine.playSfx('click');
-      if (tab === 'browser') audioEngine.setMood('vault8');
-      else if (tab === 'scene') {
+      if (view !== 'prologue') {
+        audioEngine.playSfx('click');
+      }
+      if (view === 'browser') {
+        audioEngine.setMood('vault8');
+      } else if (view === 'scene') {
         const sc = INTERACTIVE_SCENES.find((x) => x.id === get().activeSceneId);
         audioEngine.setMood(sc?.mood ?? 'boathouse');
       } else {
         audioEngine.setMood('investigation');
       }
-      set({ activeTab: tab });
+      set((s) => {
+        const toClear = new Set<string>();
+        if (view === 'adam_phone') {
+          toClear.add(s.selectedAdamThread);
+          if (s.phoneCompareMode) toClear.add(s.selectedZoeyThread);
+        } else if (view === 'zoey_phone') {
+          toClear.add(s.selectedZoeyThread);
+          if (s.phoneCompareMode) toClear.add(s.selectedAdamThread);
+        }
+        return {
+          activeView: view,
+          activeTab: view,
+          showNotebookDrawer: false,
+          unreadThreads:
+            toClear.size > 0
+              ? s.unreadThreads.filter((id) => !toClear.has(id))
+              : s.unreadThreads,
+        };
+      });
+    },
+
+    setActiveTab: (tab) => {
+      get().setActiveView(tab);
+    },
+
+    returnToDesk: () => {
+      audioEngine.unlock();
+      audioEngine.playSfx('click');
+      audioEngine.setMood('investigation');
+      set({ activeView: 'desk_hub', activeTab: 'desk_hub', showNotebookDrawer: false });
+    },
+
+    togglePhoneCompareMode: (force) => {
+      audioEngine.playSfx('click');
+      set((s) => {
+        const nextCompare = typeof force === 'boolean' ? force : !s.phoneCompareMode;
+        const onPhone = s.activeView === 'adam_phone' || s.activeView === 'zoey_phone';
+        return {
+          phoneCompareMode: nextCompare,
+          unreadThreads:
+            nextCompare && onPhone
+              ? s.unreadThreads.filter(
+                  (id) => id !== s.selectedAdamThread && id !== s.selectedZoeyThread
+                )
+              : s.unreadThreads,
+        };
+      });
+    },
+
+    completePrologue: (choice) => {
+      const st = get();
+      audioEngine.unlock();
+      audioEngine.stopVoice();
+      audioEngine.stopRingtone();
+      audioEngine.setMood('investigation');
+      audioEngine.setRainAudio(st.rainEnabled);
+
+      if (st.prologueCompleted) {
+        set({ activeView: 'desk_hub', activeTab: 'desk_hub', showNotebookDrawer: false });
+        return;
+      }
+
+      const trustBoost = choice === 'trust_lily' ? 1 : 0;
+      const shouldShowAct1 = !st.seenActs.includes(1);
+
+      if (shouldShowAct1) {
+        audioEngine.playSfx('act_sting');
+      }
+
+      set((s) => ({
+        prologueCompleted: true,
+        activeView: 'desk_hub',
+        activeTab: 'desk_hub',
+        showNotebookDrawer: false,
+        trust: trustBoost
+          ? { ...s.trust, lily: (s.trust.lily || 0) + trustBoost }
+          : s.trust,
+        activeActBanner: shouldShowAct1 ? 1 : s.activeActBanner,
+        seenActs: shouldShowAct1 ? [...s.seenActs, 1] : s.seenActs,
+      }));
+
+      if (choice === 'trust_lily') {
+        get().addJournalEntry({
+          title: 'Estate Gate: Heard Lily Out',
+          detail:
+            'In the rain outside Kyle’s gates, you lowered your guard and agreed to hear what Lily followed down to the boathouse.',
+          tag: 'lead',
+        });
+      } else if (choice === 'cautious_lily') {
+        get().addJournalEntry({
+          title: 'Estate Gate: Kept Your Distance',
+          detail:
+            'You kept your guard up when Lily stepped from the pines outside Kyle’s estate—waiting to see proof before trusting anyone in Riverstone.',
+          tag: 'lead',
+        });
+      }
+
+      scheduleTimeout(() => {
+        if (!get().visitedNodes.includes('chat_lily:lily_act1_start')) {
+          applyNodeEntry('chat_lily', 'lily_act1_start');
+        }
+      }, 650);
+
+      get().saveToSlot('autosave');
     },
 
     setActiveSceneId: (sceneId) => {
@@ -344,13 +549,18 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     openDossier: (charId = null) => {
       audioEngine.playSfx('click');
-      set({ showDossierModal: true, dossierFocusCharId: charId });
+      set({ showDossierModal: true, dossierFocusCharId: charId, showNotebookDrawer: false });
     },
     closeDossier: () => set({ showDossierModal: false }),
 
     setShowSaveModal: (open) => {
       if (open) get().refreshSaveSlots();
-      set({ showSaveModal: open });
+      set({ showSaveModal: open, showNotebookDrawer: false });
+    },
+
+    setShowNotebookDrawer: (open) => {
+      audioEngine.playSfx('click');
+      set({ showNotebookDrawer: open });
     },
 
     dismissActBanner: () => set({ activeActBanner: null }),
@@ -398,13 +608,17 @@ export const useGameStore = create<GameStore>((set, get) => {
       audioEngine.stopRingtone();
       audioEngine.unlock();
       audioEngine.setMood('investigation');
-      audioEngine.playSfx('act_sting');
+      audioEngine.setRainAudio(get().rainEnabled);
 
       const fresh = buildInitialSerializedState();
       set({
         ...fresh,
+        saveVersion: SAVE_SCHEMA_VERSION,
+        prologueCompleted: false,
+        phoneCompareMode: false,
         screen: 'playing',
-        activeTab: 'workstation',
+        activeView: 'prologue',
+        activeTab: 'prologue',
         activeSceneId: 'scene_boathouse',
         selectedAdamThread: 'chat_lily',
         selectedZoeyThread: 'zoey_chat_damon',
@@ -414,20 +628,28 @@ export const useGameStore = create<GameStore>((set, get) => {
         showConfrontationModal: false,
         showDossierModal: false,
         showSaveModal: false,
-        activeActBanner: 1,
+        showNotebookDrawer: false,
+        activeActBanner: null,
         activeIncomingCall: null,
         activeAudioLabClipId: 'call_max_arrival',
       });
+    },
 
-      scheduleTimeout(() => {
-        applyNodeEntry('chat_lily', 'lily_act1_start');
-      }, 450);
+    hasAutosave: () => {
+      const cached = get().saveSlots.autosave;
+      if (isCompatibleSavePayload(cached)) return true;
+      if (window.elmwoodDesktop) return false;
+      const local = readLocalSlotValidated('autosave');
+      return Boolean(local);
     },
 
     saveToSlot: async (slotId) => {
       const s = get();
       const obj = s.getCurrentObjective();
       const serialized: SerializedGameState = {
+        saveVersion: SAVE_SCHEMA_VERSION,
+        prologueCompleted: s.prologueCompleted,
+        phoneCompareMode: s.phoneCompareMode,
         currentAct: s.currentAct,
         flags: s.flags,
         trust: s.trust,
@@ -451,6 +673,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         playtimeSeconds: s.playtimeSeconds,
       };
       const payload: SaveSlotPayload = {
+        saveVersion: SAVE_SCHEMA_VERSION,
         slotId,
         savedAt: new Date().toLocaleString(),
         act: s.currentAct,
@@ -480,49 +703,86 @@ export const useGameStore = create<GameStore>((set, get) => {
       let payload: SaveSlotPayload | null = null;
       if (window.elmwoodDesktop) {
         const res = await window.elmwoodDesktop.loadSlot(slotId);
-        payload = res.data;
+        if (isCompatibleSavePayload(res.data)) {
+          payload = res.data;
+        }
       } else {
-        const raw = localStorage.getItem(`${LOCAL_STORAGE_PREFIX}${slotId}`);
-        if (raw) payload = JSON.parse(raw);
+        payload = readLocalSlotValidated(slotId);
       }
-      if (!payload) return;
+
+      if (!payload) {
+        set((prev) => {
+          if (!prev.saveSlots[slotId]) return prev;
+          const next = { ...prev.saveSlots };
+          delete next[slotId];
+          return { saveSlots: next };
+        });
+        return false;
+      }
 
       const defaults = buildInitialSerializedState();
       const merged: SerializedGameState = {
         ...defaults,
         ...payload.state,
+        saveVersion: SAVE_SCHEMA_VERSION,
         boardPositions: { ...defaults.boardPositions, ...(payload.state.boardPositions || {}) },
       };
 
+      const prologueDone = merged.prologueCompleted ?? true;
+      const targetView: ActiveView = merged.activeEnding
+        ? 'desk_hub'
+        : prologueDone
+          ? 'desk_hub'
+          : 'prologue';
+
       audioEngine.setMood(merged.activeEnding ? 'epilogue' : 'investigation');
+      audioEngine.setRainAudio(get().rainEnabled);
       set({
         ...merged,
+        saveVersion: SAVE_SCHEMA_VERSION,
+        prologueCompleted: prologueDone,
+        phoneCompareMode: Boolean(merged.phoneCompareMode),
         screen: merged.activeEnding ? 'ending' : 'playing',
-        activeTab: 'workstation',
+        activeView: targetView,
+        activeTab: targetView,
         typingThreads: [],
         showConfrontationModal: false,
         showDossierModal: false,
         showSaveModal: false,
+        showNotebookDrawer: false,
         activeActBanner: null,
         activeIncomingCall: null,
       });
+      return true;
+    },
+
+    loadSlot: async (slotId) => {
+      return get().loadFromSlot(slotId);
+    },
+
+    loadAutosave: async () => {
+      return get().loadFromSlot('autosave');
     },
 
     refreshSaveSlots: async () => {
       if (window.elmwoodDesktop) {
         const res = await window.elmwoodDesktop.listSlots();
-        if (res.ok) set({ saveSlots: res.slots });
+        if (res.ok) {
+          const validSlots: Record<string, SaveSlotPayload> = {};
+          Object.entries(res.slots || {}).forEach(([id, payload]) => {
+            if (isCompatibleSavePayload(payload)) {
+              validSlots[id] = payload;
+            }
+          });
+          set({ saveSlots: validSlots });
+        }
         return;
       }
       const slots: Record<string, SaveSlotPayload> = {};
       ['autosave', 'slot1', 'slot2', 'slot3'].forEach((id) => {
-        const raw = localStorage.getItem(`${LOCAL_STORAGE_PREFIX}${id}`);
-        if (raw) {
-          try {
-            slots[id] = JSON.parse(raw);
-          } catch {
-            // ignore
-          }
+        const valid = readLocalSlotValidated(id);
+        if (valid) {
+          slots[id] = valid;
         }
       });
       set({ saveSlots: slots });
@@ -552,6 +812,9 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     chooseChatOption: (threadId, choice) => {
       audioEngine.playSfx('message_out');
+      set((s) => ({
+        unreadThreads: s.unreadThreads.filter((id) => id !== threadId),
+      }));
       if (choice.trustDelta) {
         set((s) => {
           const nextTrust = { ...s.trust };
@@ -570,6 +833,9 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     presentEvidenceInChat: (threadId, evidenceId) => {
+      set((s) => ({
+        unreadThreads: s.unreadThreads.filter((id) => id !== threadId),
+      }));
       const thread = CHAT_THREADS.find((t) => t.id === threadId);
       const activeNodeId = get().activeChatNodes[threadId];
       if (!thread || !activeNodeId) return { ok: false, message: 'No active confrontation.' };
@@ -711,7 +977,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         tag: 'clue',
       });
       get().setFlag(match.unlockFlag, true);
-      get().pushNotification(`BREAKTHROUGH: ${match.deductionTitle}`, match.deductionText, 'workstation');
+      get().pushNotification(`BREAKTHROUGH: ${match.deductionTitle}`, match.deductionText, 'adam_phone');
       get().saveToSlot('autosave');
       return { ok: true, title: match.deductionTitle, text: match.deductionText };
     },

@@ -20,27 +20,28 @@ export const AtmosphereCanvas: React.FC<{ intensity?: number }> = ({ intensity =
     resize();
     window.addEventListener('resize', resize);
 
-    const dropCount = Math.floor(85 * intensity);
+    const dropCount = Math.floor(72 * intensity);
     const drops = Array.from({ length: dropCount }, () => ({
       x: Math.random() * canvas.width,
       y: Math.random() * canvas.height,
       len: 10 + Math.random() * 18,
-      speed: 7 + Math.random() * 9,
-      opacity: 0.06 + Math.random() * 0.14,
+      speed: 6.5 + Math.random() * 8.5,
+      opacity: 0.04 + Math.random() * 0.11,
     }));
 
     const render = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 0.9;
       for (const d of drops) {
-        ctx.strokeStyle = `rgba(148, 197, 235, ${d.opacity})`;
+        // Desaturated silver-ash mist rain — zero cyan or blue neon tint
+        ctx.strokeStyle = `rgba(216, 210, 200, ${d.opacity})`;
         ctx.beginPath();
         ctx.moveTo(d.x, d.y);
-        ctx.lineTo(d.x - 2.2, d.y + d.len);
+        ctx.lineTo(d.x - 2.0, d.y + d.len);
         ctx.stroke();
 
         d.y += d.speed;
-        d.x -= 1.1;
+        d.x -= 1.0;
         if (d.y > canvas.height) {
           d.y = -d.len;
           d.x = Math.random() * (canvas.width + 120);
@@ -59,10 +60,13 @@ export const AtmosphereCanvas: React.FC<{ intensity?: number }> = ({ intensity =
   if (!rainEnabled) return null;
 
   return (
-    <canvas
-      ref={canvasRef}
-      className="fixed inset-0 pointer-events-none z-20 opacity-85"
-      aria-hidden="true"
-    />
+    <>
+      <canvas
+        ref={canvasRef}
+        className="fixed inset-0 pointer-events-none z-20 opacity-80"
+        aria-hidden="true"
+      />
+      <div className="fixed inset-0 pointer-events-none z-20 noir-vignette opacity-60" aria-hidden="true" />
+    </>
   );
 };

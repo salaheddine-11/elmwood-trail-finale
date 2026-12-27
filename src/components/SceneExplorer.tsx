@@ -2,15 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Flashlight,
-  Eye,
   CheckCircle2,
-  Sparkles,
   Flame,
   Lock,
   Smartphone,
-  Search,
   MapPin,
   ClipboardList,
+  X,
 } from 'lucide-react';
 import { INTERACTIVE_SCENES } from '../data/scenesData';
 import { useGameStore } from '../engine/store';
@@ -22,7 +20,7 @@ export const SceneExplorer: React.FC = () => {
     flags,
     activeSceneId,
     setActiveSceneId,
-    setActiveTab,
+    setActiveView,
     inspectedHotspots,
     inspectSceneHotspot,
     setShowConfrontationModal,
@@ -30,6 +28,7 @@ export const SceneExplorer: React.FC = () => {
 
   const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
   const [selectedHotspot, setSelectedHotspot] = useState<SceneHotspot | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   const [lockedImgFailed, setLockedImgFailed] = useState(false);
 
@@ -44,57 +43,57 @@ export const SceneExplorer: React.FC = () => {
     setSelectedHotspot(null);
   }, [currentScene?.id]);
 
-  // Graceful Locked State (before Lily guides Adam past Kyle's estate perimeter)
+  // Grounded Locked State (before Lily guides Adam past Kyle's estate perimeter)
   if (!currentScene) {
     const firstScene = INTERACTIVE_SCENES[0];
     return (
-      <div className="relative w-full h-full flex items-center justify-center bg-[#05080f] overflow-hidden noir-film-grain">
+      <div className="relative w-full h-full flex items-center justify-center bg-[#0B0C0E] overflow-hidden noir-film-grain text-[#EAE4D9]">
         {!lockedImgFailed ? (
           <img
             src="./assets/images/scenes/kyle_mansion.jpg"
             alt="North Ridge Estate Gates"
             onError={() => setLockedImgFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover scale-105 filter brightness-[0.38] saturate-75 select-none"
+            className="absolute inset-0 w-full h-full object-cover scale-105 filter brightness-[0.42] saturate-[0.82] select-none"
             draggable={false}
           />
         ) : (
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#131e30_0%,#06090f_65%,#030509_100%)]" />
+          <div className="absolute inset-0 bg-[#12100E]" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#05080f] via-[#070c14]/70 to-[#05080f]/80" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0B0C0E] via-[#0B0C0E]/55 to-[#0B0C0E]/75" />
         <div className="absolute inset-0 noir-vignette" />
 
         <motion.div
-          initial={{ opacity: 0, y: 18 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55 }}
-          className="relative z-20 max-w-lg w-full mx-6 rounded-2xl bg-[#0a1019]/92 backdrop-blur-xl border border-amber-500/35 shadow-[0_24px_70px_rgba(0,0,0,0.8)] p-8 space-y-6"
+          transition={{ duration: 0.45, ease: 'easeOut' }}
+          className="relative z-20 max-w-lg w-full mx-6 rounded-[2px] bg-[#141518]/92 backdrop-blur-md border border-white/14 shadow-[0_28px_70px_rgba(0,0,0,0.8)] p-7 space-y-5"
         >
-          <div className="flex items-center justify-between border-b border-slate-800/90 pb-4">
+          <div className="flex items-start justify-between border-b border-white/10 pb-4 gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-amber-500/12 border border-amber-500/40 flex items-center justify-center shadow-inner">
-                <Lock className="w-5 h-5 text-amber-400" />
+              <div className="w-10 h-10 rounded-[2px] bg-[#1C1D21] border border-white/12 flex items-center justify-center">
+                <Lock className="w-4 h-4 text-[#B8935A]" />
               </div>
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-[0.28em] text-amber-400">
-                  Perimeter Locked • North Ridge Estate
+                <div className="text-[10px] font-mono-terminal uppercase tracking-[0.26em] text-[#B8935A]">
+                  Perimeter Locked · North Ridge Estate
                 </div>
-                <h2 className="text-xl font-serif-noir font-bold text-slate-50 mt-0.5">
+                <h2 className="text-xl font-serif-noir font-semibold text-[#EAE4D9] mt-0.5">
                   Kyle’s Estate Gates
                 </h2>
               </div>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-500/35 text-[10px] font-bold uppercase tracking-wider text-rose-300">
+            <span className="text-[10px] font-mono-terminal text-[#A39B8F] shrink-0 pt-1">
               11:48 PM
             </span>
           </div>
 
           <div className="space-y-3">
-            <p className="text-sm text-slate-200 leading-relaxed">
+            <p className="text-sm text-[#DDD6CA] leading-relaxed font-serif-noir">
               Rain lashes the iron perimeter fence. Through the drenched pines, a hooded figure
               waves beside the stone gatepost—and Adam’s phone buzzes inside his coat pocket.
             </p>
-            <div className="p-4 rounded-xl bg-teal-950/35 border border-teal-500/30 text-xs text-teal-100/95 leading-relaxed flex items-start gap-3">
-              <MapPin className="w-4 h-4 text-teal-400 shrink-0 mt-0.5" />
+            <div className="p-3.5 bg-[#1C1D21] border-l-2 border-[#B8935A] text-xs text-[#EAE4D9] leading-relaxed flex items-start gap-2.5">
+              <MapPin className="w-4 h-4 text-[#B8935A] shrink-0 mt-0.5" />
               <span>
                 {firstScene?.lockedHint ??
                   'Answer Lily on Adam’s Phone outside Kyle’s gates first so she can guide you past the perimeter.'}
@@ -103,13 +102,14 @@ export const SceneExplorer: React.FC = () => {
           </div>
 
           <button
+            type="button"
             onClick={() => {
               audioEngine.playSfx('click');
-              setActiveTab('workstation');
+              setActiveView('adam_phone');
             }}
-            className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs uppercase tracking-[0.18em] flex items-center justify-center gap-2.5 shadow-lg shadow-amber-900/35 transition cursor-pointer"
+            className="w-full py-3 px-5 rounded-[2px] bg-[#2B251C] hover:bg-[#382F22] border border-[#B8935A]/65 text-[#EAE4D9] font-mono-terminal text-xs uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition cursor-pointer"
           >
-            <Smartphone className="w-4 h-4" />
+            <Smartphone className="w-4 h-4 text-[#B8935A]" />
             Open Adam’s Phone (Answer Lily)
           </button>
         </motion.div>
@@ -130,316 +130,365 @@ export const SceneExplorer: React.FC = () => {
   const allFound = foundCount === currentScene.hotspots.length;
 
   return (
-    <div className="w-full h-full flex flex-col bg-[#06090f] overflow-hidden">
-      {/* Scene Switcher Sub-bar */}
-      <div className="px-5 py-2.5 bg-[#0a1019] border-b border-slate-800/90 flex items-center justify-between gap-4 shrink-0">
-        <div className="flex items-center gap-2 overflow-x-auto">
-          {unlockedScenes.map((sc) => {
-            const active = sc.id === currentScene.id;
-            const done = Boolean(flags[sc.completionFlag]);
-            return (
-              <button
-                key={sc.id}
-                onClick={() => {
-                  audioEngine.playSfx('click');
-                  setSelectedHotspot(null);
-                  setActiveSceneId(sc.id);
-                }}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer shrink-0 ${
-                  active
-                    ? 'bg-amber-500/20 border-amber-400/60 text-amber-200 shadow-sm'
-                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-100 hover:border-slate-700'
-                }`}
-              >
-                {done && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
-                <span>{sc.title}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center gap-3 text-xs shrink-0">
-          {currentScene.flashlightMode && (
-            <span className="flex items-center gap-1.5 text-amber-300/90 font-medium">
-              <Flashlight className="w-3.5 h-3.5 text-amber-400" />
-              Sweep halogen beam to uncover clues
-            </span>
-          )}
-          <span className="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700/90 text-teal-300 font-bold">
-            Clues: {foundCount} / {currentScene.hotspots.length}
-          </span>
-        </div>
-      </div>
-
-      {/* Main Interactive Viewport */}
-      <div className="flex-1 relative flex min-h-0 overflow-hidden">
-        <div
-          onMouseMove={handleMouseMove}
-          className={`relative flex-1 h-full overflow-hidden noir-film-grain ${
-            currentScene.flashlightMode ? 'cursor-crosshair' : 'cursor-default'
-          }`}
-        >
-          {!imgFailed ? (
-            <img
-              src={currentScene.image}
-              alt={currentScene.title}
-              onError={() => setImgFailed(true)}
-              className="w-full h-full object-cover select-none"
-              draggable={false}
-            />
-          ) : (
-            <div className="w-full h-full bg-[radial-gradient(ellipse_at_center,#142030_0%,#090e18_58%,#04070d_100%)] flex items-center justify-center">
-              <div className="text-center space-y-1.5 opacity-45">
-                <MapPin className="w-9 h-9 text-amber-400 mx-auto" />
-                <div className="text-xs font-mono-terminal uppercase tracking-[0.28em] text-slate-300">
-                  {currentScene.location}
-                </div>
+    <div className="w-full h-full relative bg-[#0B0C0E] overflow-hidden text-[#EAE4D9] select-none">
+      {/* Full-Bleed Cinematic Field Investigation Canvas */}
+      <div
+        onMouseMove={handleMouseMove}
+        className={`relative w-full h-full overflow-hidden noir-film-grain ${
+          currentScene.flashlightMode ? 'cursor-crosshair' : 'cursor-default'
+        }`}
+      >
+        {!imgFailed ? (
+          <img
+            src={currentScene.image}
+            alt={currentScene.title}
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover select-none"
+            draggable={false}
+          />
+        ) : (
+          <div className="w-full h-full bg-[#12100E] flex items-center justify-center">
+            <div className="text-center space-y-2 opacity-50">
+              <MapPin className="w-8 h-8 text-[#B8935A] mx-auto" />
+              <div className="text-xs font-mono-terminal uppercase tracking-[0.26em] text-[#A39B8F]">
+                {currentScene.location}
               </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {/* Realistic Warm Halogen Spotlight + Dark Edge Falloff */}
-          {currentScene.flashlightMode && (
-            <>
-              <div
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background: `radial-gradient(circle 220px at ${mousePos.x}% ${mousePos.y}%, rgba(255,235,186,0.12) 0%, rgba(255,210,132,0.05) 34%, rgba(6,10,18,0.68) 60%, rgba(3,5,10,0.95) 90%, rgba(2,4,8,0.98) 100%)`,
-                }}
-              />
-              <div
-                className="absolute inset-0 pointer-events-none mix-blend-screen"
-                style={{
-                  background: `radial-gradient(circle 115px at ${mousePos.x}% ${mousePos.y}%, rgba(255,232,175,0.14) 0%, rgba(255,204,120,0.04) 48%, transparent 78%)`,
-                }}
-              />
-            </>
-          )}
+        {/* Realistic Warm Halogen Flashlight Beam for Dark Field Scenes */}
+        {currentScene.flashlightMode && (
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background: `radial-gradient(circle 215px at ${mousePos.x}% ${mousePos.y}%, rgba(234, 222, 198, 0.10) 0%, rgba(196, 174, 134, 0.04) 34%, rgba(11, 12, 14, 0.66) 62%, rgba(7, 8, 10, 0.94) 90%, rgba(5, 6, 8, 0.97) 100%)`,
+            }}
+          />
+        )}
 
-          {/* Subtle Cinema Edge Vignette */}
-          <div className="absolute inset-0 noir-vignette pointer-events-none" />
+        {/* Subtle Film Vignette & Top/Bottom Scrims for Readability */}
+        <div className="absolute inset-0 noir-vignette pointer-events-none" />
+        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#0B0C0E]/82 to-transparent pointer-events-none" />
+        <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#0B0C0E]/92 via-[#0B0C0E]/45 to-transparent pointer-events-none" />
 
-          {/* Scene Header Overlay */}
-          <div className="absolute top-4 left-5 z-20 pointer-events-none">
-            <div className="text-[10px] font-bold uppercase tracking-[0.28em] text-amber-400 drop-shadow">
-              {currentScene.location} • {currentScene.timestamp}
+        {/* Top-Left: Clean Location Switcher Strip + Scene Title */}
+        <div className="absolute top-4 left-5 z-30 flex flex-col gap-2.5 max-w-[70%]">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {unlockedScenes.map((sc) => {
+              const active = sc.id === currentScene.id;
+              const done = Boolean(flags[sc.completionFlag]);
+              return (
+                <button
+                  key={sc.id}
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playSfx('click');
+                    setSelectedHotspot(null);
+                    setActiveSceneId(sc.id);
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] text-[11px] font-mono-terminal transition cursor-pointer backdrop-blur-sm border ${
+                    active
+                      ? 'bg-[#141518]/92 border-[#B8935A]/65 text-[#EAE4D9]'
+                      : 'bg-[#0B0C0E]/72 hover:bg-[#141518]/90 border-white/10 text-[#A39B8F] hover:text-[#EAE4D9]'
+                  }`}
+                >
+                  {done && <CheckCircle2 className="w-3 h-3 text-[#88A88A] shrink-0" />}
+                  <span className="truncate max-w-[200px]">{sc.title}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="pointer-events-none">
+            <div className="text-[10px] font-mono-terminal uppercase tracking-[0.26em] text-[#B8935A]">
+              {currentScene.location} · {currentScene.timestamp}
             </div>
-            <h2 className="text-2xl font-serif-noir font-bold text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]">
+            <h2 className="text-2xl font-serif-noir font-semibold text-[#EAE4D9] drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] mt-0.5">
               {currentScene.title}
             </h2>
           </div>
-
-          {/* Interactive Hotspots — True Flashlight Discovery */}
-          {currentScene.hotspots.map((hs) => {
-            const inspected = inspectedHotspots.includes(hs.id);
-            const dist = Math.hypot(mousePos.x - hs.x, mousePos.y - hs.y);
-            const illuminated = !currentScene.flashlightMode || dist < 19;
-            const showFullPill = inspected || illuminated;
-
-            // Outside the flashlight beam & uninspected: ONLY a tiny ambient glint dot (pointer-events-none)
-            if (!showFullPill) {
-              return (
-                <div
-                  key={hs.id}
-                  aria-hidden="true"
-                  className="absolute -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none"
-                  style={{ left: `${hs.x}%`, top: `${hs.y}%` }}
-                >
-                  <span className="block w-2 h-2 rounded-full bg-amber-200/35 shadow-[0_0_8px_2px_rgba(251,191,36,0.28)] animate-pulse" />
-                </div>
-              );
-            }
-
-            const isSelected = selectedHotspot?.id === hs.id;
-
-            return (
-              <motion.button
-                key={hs.id}
-                initial={{ opacity: 0, scale: 0.78 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.18 }}
-                onClick={() => {
-                  inspectSceneHotspot(currentScene.id, hs.id);
-                  setSelectedHotspot(hs);
-                }}
-                className="absolute -translate-x-1/2 -translate-y-1/2 z-20 group cursor-pointer pointer-events-auto"
-                style={{ left: `${hs.x}%`, top: `${hs.y}%` }}
-              >
-                <div
-                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full border backdrop-blur-md shadow-2xl transition ${
-                    inspected
-                      ? isSelected
-                        ? 'bg-emerald-900/90 border-emerald-300 text-emerald-100 ring-2 ring-emerald-400/35'
-                        : 'bg-emerald-950/85 border-emerald-400/70 text-emerald-200 hover:bg-emerald-900/85'
-                      : 'bg-amber-950/90 border-amber-400 text-amber-100 animate-pulse-crimson hover:bg-amber-900/90'
-                  }`}
-                >
-                  {inspected ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  ) : (
-                    <Eye className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  )}
-                  <span className="text-xs font-bold whitespace-nowrap">{hs.label}</span>
-                </div>
-              </motion.button>
-            );
-          })}
         </div>
 
-        {/* Right Forensic Inspection Panel */}
-        <aside className="w-92 shrink-0 bg-[#0a1019]/96 border-l border-slate-800/90 p-5 flex flex-col gap-4 overflow-y-auto z-20">
-          {/* Scene Cleared Banner */}
-          {allFound && (
-            <motion.div
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="p-4 rounded-xl bg-emerald-950/55 border border-emerald-500/45 space-y-2.5 shrink-0 shadow-lg"
-            >
-              <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-300 uppercase tracking-wider">
-                <CheckCircle2 className="w-4 h-4" />
-                Scene Cleared
-              </div>
-              <p className="text-xs text-emerald-100/90 leading-relaxed">
-                {currentScene.completionText}
-              </p>
-
-              {currentScene.id === 'scene_harbor_pump' && (
-                <button
-                  onClick={() => {
-                    audioEngine.playSfx('click');
-                    setShowConfrontationModal(true);
-                  }}
-                  className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-amber-500 hover:from-rose-500 hover:to-amber-400 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg cursor-pointer transition"
-                >
-                  <Flame className="w-4 h-4" />
-                  Face Brian Cooper (Final Standoff)
-                </button>
-              )}
-            </motion.div>
+        {/* Top-Right: Quiet Progress & Toggleable Field Notes Button */}
+        <div className="absolute top-4 right-5 z-30 flex items-center gap-2">
+          {currentScene.flashlightMode && (
+            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#0B0C0E]/78 border border-white/10 text-[10px] font-mono-terminal uppercase tracking-wider text-[#A39B8F]">
+              <Flashlight className="w-3 h-3 text-[#B8935A]" />
+              Sweep Beam
+            </span>
           )}
 
-          {/* Active Inspected Clue Readout */}
-          <AnimatePresence mode="wait">
-            {selectedHotspot ? (
-              <motion.div
-                key={selectedHotspot.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                className="rounded-xl bg-amber-500/10 border border-amber-500/40 p-4 space-y-2 shrink-0"
-              >
-                <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
-                  <Sparkles className="w-4 h-4 shrink-0" />
-                  <span>{selectedHotspot.label}</span>
-                </div>
-                <p className="text-xs text-slate-100 leading-relaxed">
-                  {selectedHotspot.detailText}
-                </p>
-                {selectedHotspot.unlockEvidence && (
-                  <div className="text-[11px] font-semibold text-emerald-300 pt-1 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    Added to Evidence Desk & Suspect Board
-                  </div>
-                )}
-              </motion.div>
-            ) : (
-              <motion.div
-                key="empty-inspect"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="rounded-xl bg-slate-900/70 border border-slate-800 p-4 flex items-start gap-2.5 shrink-0"
-              >
-                <Search className="w-4 h-4 text-amber-400/80 shrink-0 mt-0.5" />
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  {currentScene.flashlightMode
-                    ? 'Aim your flashlight toward faint glints in the dark to reveal hidden leads, then click to examine them.'
-                    : 'Inspect each memory point in the scene to log evidence and advance the investigation.'}
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.playSfx('click');
+              setNotesOpen((v) => !v);
+            }}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-[2px] border text-[11px] font-mono-terminal backdrop-blur-sm transition cursor-pointer ${
+              notesOpen
+                ? 'bg-[#E6DEC8] border-[#C6B797] text-[#1F1B18]'
+                : 'bg-[#0B0C0E]/82 hover:bg-[#141518]/95 border-white/14 text-[#EAE4D9]'
+            }`}
+          >
+            <ClipboardList className="w-3.5 h-3.5" />
+            <span>
+              Leads {foundCount}/{currentScene.hotspots.length}
+            </span>
+          </button>
+        </div>
 
-          {/* Structured Forensic Checklist (0 / 3) */}
-          <div className="space-y-2.5 border-t border-slate-800/90 pt-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-400">
-                <ClipboardList className="w-3.5 h-3.5" />
-                Forensic Checklist
+        {/* Subtle Grounded Interactive Inspection Markers */}
+        {currentScene.hotspots.map((hs) => {
+          const inspected = inspectedHotspots.includes(hs.id);
+          const dist = Math.hypot(mousePos.x - hs.x, mousePos.y - hs.y);
+          const illuminated = !currentScene.flashlightMode || dist < 20;
+          const showMarker = inspected || illuminated;
+          const isSelected = selectedHotspot?.id === hs.id;
+
+          if (!showMarker) {
+            return (
+              <div
+                key={hs.id}
+                aria-hidden="true"
+                className="absolute -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none"
+                style={{ left: `${hs.x}%`, top: `${hs.y}%` }}
+              >
+                <span className="block w-1.5 h-1.5 rounded-full bg-[#EAE4D9]/35" />
               </div>
-              <span className="text-[11px] font-mono-terminal font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-700/80 text-teal-300">
-                {foundCount} / {currentScene.hotspots.length}
-              </span>
-            </div>
+            );
+          }
 
-            <div className="space-y-2">
-              {currentScene.hotspots.map((hs, index) => {
-                const discovered = inspectedHotspots.includes(hs.id);
-                const isSelected = selectedHotspot?.id === hs.id;
-                if (discovered) {
-                  return (
+          return (
+            <motion.button
+              key={hs.id}
+              type="button"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => {
+                inspectSceneHotspot(currentScene.id, hs.id);
+                setSelectedHotspot(hs);
+              }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-20 group cursor-pointer flex flex-col items-center focus:outline-none"
+              style={{ left: `${hs.x}%`, top: `${hs.y}%` }}
+            >
+              {/* Delicate Ivory / Brass Inspection Crosshair Ring */}
+              <span
+                className={`w-9 h-9 rounded-full border flex items-center justify-center backdrop-blur-[2px] transition-all duration-200 ${
+                  isSelected
+                    ? 'bg-[#B8935A]/25 border-[#EAE4D9] scale-105'
+                    : inspected
+                    ? 'bg-[#0B0C0E]/55 border-[#88A88A]/80 group-hover:border-[#EAE4D9]'
+                    : 'bg-[#0B0C0E]/55 border-[#B8935A]/90 group-hover:border-[#EAE4D9] group-hover:scale-105'
+                }`}
+              >
+                {inspected ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#88A88A]" />
+                ) : (
+                  <span className="w-2 h-2 rounded-full bg-[#EAE4D9]" />
+                )}
+              </span>
+
+              {/* Grounded Hover / Active Label */}
+              <span
+                className={`mt-1.5 px-2.5 py-0.5 rounded-[2px] bg-[#0B0C0E]/88 border text-[11px] font-mono-terminal whitespace-nowrap transition-opacity ${
+                  isSelected
+                    ? 'border-[#B8935A] text-[#EAE4D9] opacity-100'
+                    : inspected
+                    ? 'border-white/15 text-[#D5CEC2] opacity-85 group-hover:opacity-100'
+                    : 'border-[#B8935A]/55 text-[#EAE4D9] opacity-95'
+                }`}
+              >
+                {hs.label}
+              </span>
+            </motion.button>
+          );
+        })}
+
+        {/* Slide-Over Aged-Paper Field Notes Checklist (Optional, Non-Intrusive) */}
+        <AnimatePresence>
+          {notesOpen && (
+            <motion.aside
+              initial={{ opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 24 }}
+              transition={{ duration: 0.22 }}
+              className="absolute top-14 right-5 z-40 w-80 max-h-[calc(100%-13rem)] overflow-y-auto paper-surface rounded-[2px] border border-[#C6B797] shadow-[0_20px_50px_rgba(0,0,0,0.75)] p-5 space-y-4"
+            >
+              <div className="flex items-center justify-between pb-2.5 border-b border-[#1F1B18]/20">
+                <div>
+                  <div className="text-[10px] font-mono-terminal uppercase tracking-[0.2em] text-[#524940]">
+                    Field Notebook
+                  </div>
+                  <div className="font-serif-noir text-sm font-bold text-[#1F1B18]">
+                    Scene Leads ({foundCount}/{currentScene.hotspots.length})
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNotesOpen(false)}
+                  className="p-1 text-[#524940] hover:text-[#1F1B18] cursor-pointer"
+                  aria-label="Close field notes"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {currentScene.hotspots.map((hs, index) => {
+                  const discovered = inspectedHotspots.includes(hs.id);
+                  return discovered ? (
                     <button
                       key={hs.id}
+                      type="button"
                       onClick={() => {
                         audioEngine.playSfx('click');
                         setSelectedHotspot(hs);
+                        setNotesOpen(false);
                       }}
-                      className={`w-full text-left p-3 rounded-xl border transition cursor-pointer flex items-start gap-2.5 ${
-                        isSelected
-                          ? 'bg-emerald-950/60 border-emerald-400/65 shadow-md'
-                          : 'bg-slate-900/75 hover:bg-slate-800/85 border-emerald-500/30'
-                      }`}
+                      className="w-full text-left p-2.5 bg-[#DCD3BC] hover:bg-[#D4C8AD] border border-[#1F1B18]/18 transition cursor-pointer flex items-start gap-2"
                     >
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-xs font-bold text-emerald-100 truncate">
-                          {hs.label}
-                        </div>
-                        <div className="text-[11px] text-slate-400 line-clamp-2 mt-0.5 leading-snug">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#2F5233] shrink-0 mt-0.5" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[#1F1B18]">{hs.label}</div>
+                        <div className="text-[11px] text-[#4A4239] leading-snug mt-0.5">
                           {hs.description}
                         </div>
                       </div>
                     </button>
+                  ) : (
+                    <div
+                      key={hs.id}
+                      className="p-2.5 border border-dashed border-[#1F1B18]/25 text-xs text-[#6B6153]"
+                    >
+                      Unexamined Lead #{index + 1}
+                    </div>
                   );
-                }
+                })}
+              </div>
 
-                return (
-                  <div
-                    key={hs.id}
-                    className="w-full p-3 rounded-xl border border-dashed border-slate-800 bg-slate-950/55 flex items-center gap-2.5"
+              <div className="pt-2.5 border-t border-[#1F1B18]/15 space-y-1.5">
+                <div className="text-[10px] font-mono-terminal uppercase tracking-[0.2em] text-[#524940]">
+                  Arrival Notes
+                </div>
+                {currentScene.introNarrative.map((line, i) => (
+                  <p key={i} className="text-xs text-[#2B2520] leading-relaxed font-serif-noir">
+                    {line}
+                  </p>
+                ))}
+              </div>
+            </motion.aside>
+          )}
+        </AnimatePresence>
+
+        {/* Film-Style Bottom Caption / Narration Bar */}
+        <div className="absolute inset-x-0 bottom-0 z-30 bg-[#0B0C0E]/92 backdrop-blur-sm border-t border-[#B8935A]/35 px-6 py-4">
+          <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="min-w-0 flex-1 space-y-1">
+              <AnimatePresence mode="wait">
+                {selectedHotspot ? (
+                  <motion.div
+                    key={selectedHotspot.id}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.18 }}
+                    className="space-y-1"
                   >
-                    <div className="w-4 h-4 rounded-full border border-amber-500/40 flex items-center justify-center shrink-0">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400/60 animate-pulse" />
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="text-[10px] font-mono-terminal uppercase tracking-[0.24em] text-[#B8935A]">
+                        Examining · {selectedHotspot.label}
+                      </span>
+                      {selectedHotspot.unlockEvidence && (
+                        <span className="text-[10px] font-mono-terminal text-[#88A88A]">
+                          · Filed to Evidence Folder &amp; Board
+                        </span>
+                      )}
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold text-slate-400">
-                        Unexamined Lead #{index + 1}
-                      </div>
-                      <div className="text-[10px] text-slate-500 mt-0.5">
-                        {currentScene.flashlightMode
-                          ? 'Sweep beam across dark perimeter to reveal'
-                          : 'Inspect scene marker to log forensic detail'}
-                      </div>
+                    <p className="text-sm text-[#EAE4D9] leading-relaxed font-serif-noir">
+                      {selectedHotspot.detailText}
+                    </p>
+                  </motion.div>
+                ) : allFound ? (
+                  <motion.div
+                    key="scene-complete"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="space-y-1"
+                  >
+                    <div className="text-[10px] font-mono-terminal uppercase tracking-[0.24em] text-[#88A88A]">
+                      Scene Cleared · All Leads Logged
                     </div>
-                  </div>
-                );
-              })}
+                    <p className="text-sm text-[#EAE4D9] leading-relaxed font-serif-noir">
+                      {currentScene.completionText}
+                    </p>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="scene-intro"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="space-y-1"
+                  >
+                    <div className="text-[10px] font-mono-terminal uppercase tracking-[0.24em] text-[#A39B8F]">
+                      Field Observation
+                    </div>
+                    <p className="text-sm text-[#DDD6CA] leading-relaxed font-serif-noir">
+                      {currentScene.introNarrative[0]}{' '}
+                      <span className="text-[#A39B8F]">{currentScene.introNarrative[1]}</span>
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
-          </div>
 
-          {/* Field Notes */}
-          <div className="space-y-2 border-t border-slate-800/90 pt-4 mt-auto">
-            <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-teal-400">
-              Field Notes
-            </div>
-            <div className="space-y-2 rounded-xl bg-slate-950/65 border border-slate-800/80 p-3.5">
-              {currentScene.introNarrative.map((line, i) => (
-                <p key={i} className="text-xs text-slate-300 leading-relaxed">
-                  {line}
-                </p>
-              ))}
+            {/* Right Actions: Quick Lead Chips + Finale Standoff Trigger */}
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex items-center gap-1.5">
+                {currentScene.hotspots.map((hs, i) => {
+                  const found = inspectedHotspots.includes(hs.id);
+                  const active = selectedHotspot?.id === hs.id;
+                  return (
+                    <button
+                      key={hs.id}
+                      type="button"
+                      disabled={!found}
+                      onClick={() => {
+                        audioEngine.playSfx('click');
+                        setSelectedHotspot(hs);
+                      }}
+                      title={found ? hs.label : `Unexamined lead #${i + 1}`}
+                      className={`w-7 h-7 rounded-[2px] border text-[11px] font-mono-terminal transition ${
+                        !found
+                          ? 'bg-[#141518] border-white/8 text-[#524E48] cursor-default'
+                          : active
+                          ? 'bg-[#B8935A] border-[#B8935A] text-[#0B0C0E] font-bold cursor-pointer'
+                          : 'bg-[#1C1D21] hover:bg-[#26282E] border-[#88A88A]/50 text-[#EAE4D9] cursor-pointer'
+                      }`}
+                    >
+                      {i + 1}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {allFound && currentScene.id === 'scene_harbor_pump' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playSfx('click');
+                    setShowConfrontationModal(true);
+                  }}
+                  className="px-4 py-2 rounded-[2px] bg-[#7F1D1D] hover:bg-[#9B2C2C] border border-[#B34B4B]/50 text-[#EAE4D9] font-mono-terminal text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer"
+                >
+                  <Flame className="w-3.5 h-3.5 text-[#EAE4D9]" />
+                  Face Brian Cooper
+                </button>
+              )}
             </div>
           </div>
-        </aside>
+        </div>
       </div>
     </div>
   );

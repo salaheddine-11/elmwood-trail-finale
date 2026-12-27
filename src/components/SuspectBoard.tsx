@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   CheckCircle2,
   AlertCircle,
@@ -7,13 +7,15 @@ import {
   Link2,
   RotateCcw,
   FileText,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { BOARD_CONNECTIONS, EVIDENCE_ITEMS } from '../data/evidenceData';
 import { useGameStore } from '../engine/store';
 import { audioEngine } from '../engine/audioEngine';
 
-const CARD_TILTS = [-2.4, 1.9, -1.6, 2.3, -1.8, 2.1, -2.1, 1.5, -1.9];
-const CARD_HALF_HEIGHT = 76; // Pushpin head center distance above card center
+const CARD_TILTS = [-2.0, 1.6, -1.4, 1.9, -1.6, 1.8, -1.7, 1.3, -1.6];
+const CARD_HALF_HEIGHT = 61; // Pushpin head center distance above card center
 
 interface DragState {
   id: string;
@@ -38,21 +40,22 @@ export const SuspectBoard: React.FC = () => {
   const dragRef = useRef<DragState | null>(null);
 
   const [boardSize, setBoardSize] = useState<{ width: number; height: number }>({
-    width: 820,
-    height: 620,
+    width: 960,
+    height: 540,
   });
   const [selectedFirst, setSelectedFirst] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [cursorPx, setCursorPx] = useState<{ x: number; y: number } | null>(null);
   const [recentSolvedId, setRecentSolvedId] = useState<string | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const [trayExpanded, setTrayExpanded] = useState(true);
   const [feedback, setFeedback] = useState<{ ok: boolean; title: string; text: string } | null>(
     null
   );
 
   const pinnedItems = EVIDENCE_ITEMS.filter((e) => unlockedEvidence.includes(e.id));
 
-  // Measure corkboard pixel dimensions so SVG Bezier strings anchor accurately to pushpins
+  // Measure corkboard pixel dimensions so SVG Bezier twine anchors accurately to pushpins
   useEffect(() => {
     const el = boardRef.current;
     if (!el) return;
@@ -68,7 +71,7 @@ export const SuspectBoard: React.FC = () => {
     return () => ro.disconnect();
   }, []);
 
-  // Allow Escape to cancel active red-string selection
+  // Escape cancels active twine selection
   useEffect(() => {
     if (!selectedFirst) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -114,8 +117,8 @@ export const SuspectBoard: React.FC = () => {
     const mx = (p1.x + p2.x) / 2;
     const my = (p1.y + p2.y) / 2;
     const sag = elastic
-      ? Math.min(34, Math.max(8, dist * 0.1))
-      : Math.min(54, Math.max(18, dist * 0.16));
+      ? Math.min(32, Math.max(8, dist * 0.1))
+      : Math.min(52, Math.max(18, dist * 0.15));
     return `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${mx.toFixed(1)} ${(my + sag).toFixed(
       1
     )} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
@@ -147,6 +150,7 @@ export const SuspectBoard: React.FC = () => {
           (c.fromId === evidenceId && c.toId === selectedFirst)
       );
       if (matched) setRecentSolvedId(matched.id);
+      setTrayExpanded(true);
     }
     setSelectedFirst(null);
     setCursorPx(null);
@@ -187,8 +191,8 @@ export const SuspectBoard: React.FC = () => {
     if (drag.moved && boardRef.current) {
       const rect = boardRef.current.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
-        const nextX = Math.max(12, Math.min(88, drag.startPosX + (dx / rect.width) * 100));
-        const nextY = Math.max(21, Math.min(84, drag.startPosY + (dy / rect.height) * 100));
+        const nextX = Math.max(9, Math.min(91, drag.startPosX + (dx / rect.width) * 100));
+        const nextY = Math.max(16, Math.min(84, drag.startPosY + (dy / rect.height) * 100));
         setBoardPosition(drag.id, { x: nextX, y: nextY });
       }
     }
@@ -240,351 +244,384 @@ export const SuspectBoard: React.FC = () => {
   const selectedPinCoords = selectedFirst ? getPinPixel(selectedFirst) : null;
 
   return (
-    <div className="w-full h-full flex min-h-0 overflow-hidden">
-      {/* Main Interactive Corkboard Canvas */}
-      <div
-        ref={boardRef}
-        onPointerMove={handleBoardPointerMove}
-        onClick={() => {
-          if (selectedFirst) {
-            setSelectedFirst(null);
-            setCursorPx(null);
-          }
-        }}
-        className="flex-1 relative corkboard-bg overflow-hidden select-none"
-      >
-        {/* Warm Noir Desk-Lamp Vignette */}
-        <div
-          className="absolute inset-0 pointer-events-none z-0"
-          style={{
-            background:
-              'radial-gradient(ellipse at 48% 36%, rgba(245, 158, 11, 0.08) 0%, rgba(10, 7, 5, 0.28) 58%, rgba(4, 3, 2, 0.72) 100%)',
-          }}
-        />
-
-        {/* Top Corkboard Banner */}
-        <div className="absolute top-3.5 left-4 right-4 z-30 flex items-center justify-between gap-3 pointer-events-none">
-          <div className="px-4 py-2 rounded-xl bg-[#0a0d12]/88 backdrop-blur-md border border-amber-500/35 shadow-lg pointer-events-auto">
-            <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.26em] text-amber-400">
-              <span>Riverstone Case Board</span>
-              <span className="text-slate-600">•</span>
-              <span className="text-rose-400">Red-String Deduction</span>
-            </div>
-            <div className="text-xs text-slate-200 mt-0.5 flex items-center gap-2">
-              {selectedFirst ? (
-                <>
-                  <Link2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                  <span>
-                    Click a second exhibit’s Polaroid to pin the red string — or click empty board
-                    to cancel.
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Move className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span>
-                    Click two exhibits to test a link, or drag Polaroids to organize your board.
-                  </span>
-                </>
-              )}
-            </div>
+    <div className="w-full h-full flex flex-col min-h-0 overflow-hidden bg-[#15110E] text-[#EAE4D9]">
+      {/* Dedicated Non-Overlapping Corkboard Header Strip */}
+      <header className="shrink-0 px-4 py-2 bg-[#141210] border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 min-w-0">
+          <div className="flex items-center gap-2 text-[10px] font-mono-terminal uppercase tracking-[0.22em] text-[#B8935A] shrink-0">
+            <span>Riverstone Case Board</span>
+            <span className="text-[#6E685F]">·</span>
+            <span className="text-[#A39B8F]">
+              {solvedConnections.length}/{BOARD_CONNECTIONS.length} Threads Linked
+            </span>
           </div>
-
-          <div className="flex items-center gap-2 pointer-events-auto shrink-0">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleResetLayout();
-              }}
-              className="px-2.5 py-1.5 rounded-full bg-black/75 hover:bg-slate-900 border border-slate-700/80 text-[11px] font-semibold text-slate-300 hover:text-amber-300 flex items-center gap-1.5 transition cursor-pointer"
-              title="Reset Polaroid layout"
-            >
-              <RotateCcw className="w-3 h-3" />
-              Reset Layout
-            </button>
-            <div className="px-3.5 py-1.5 rounded-full bg-black/80 border border-rose-500/45 text-xs font-bold text-rose-300 shadow">
-              Breakthroughs: {solvedConnections.length} / {BOARD_CONNECTIONS.length}
-            </div>
+          <span className="hidden md:inline text-white/15">|</span>
+          <div className="text-xs text-[#EAE4D9] flex items-center gap-1.5 truncate">
+            {selectedFirst ? (
+              <>
+                <Link2 className="w-3.5 h-3.5 text-[#9B2C2C] shrink-0" />
+                <span>
+                  Select a second Polaroid to tie the twine — or click empty cork to release.
+                </span>
+              </>
+            ) : (
+              <>
+                <Move className="w-3.5 h-3.5 text-[#B8935A] shrink-0" />
+                <span>
+                  Click two pinned exhibits to test a link, or drag prints to arrange the board.
+                </span>
+              </>
+            )}
           </div>
         </div>
 
-        {/* SVG Curved Quadratic Bezier Red String Layer (Pushpin-to-Pushpin) */}
-        <svg
-          className="absolute inset-0 w-full h-full pointer-events-none z-20"
-          viewBox={`0 0 ${boardSize.width} ${boardSize.height}`}
-          preserveAspectRatio="none"
+        <button
+          type="button"
+          onClick={handleResetLayout}
+          className="px-2.5 py-1 rounded-[2px] bg-[#1C1D21] hover:bg-[#23252A] border border-white/12 text-[11px] font-mono-terminal text-[#A39B8F] hover:text-[#EAE4D9] flex items-center gap-1.5 transition cursor-pointer shrink-0"
+          title="Reset Polaroid layout"
         >
-          <defs>
-            <filter id="stringShadow" x="-15%" y="-15%" width="130%" height="130%">
-              <feDropShadow dx="0" dy="4" stdDeviation="2.4" floodColor="#000000" floodOpacity="0.65" />
-            </filter>
-            <filter id="liveStringGlow" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="0" stdDeviation="3.2" floodColor="#f43f5e" floodOpacity="0.75" />
-            </filter>
-          </defs>
+          <RotateCcw className="w-3 h-3" />
+          Reset Pins
+        </button>
+      </header>
 
-          {/* Confirmed Deduction Red Strings */}
-          {solvedConnectionObjects.map((conn) => {
-            const p1 = getPinPixel(conn.fromId);
-            const p2 = getPinPixel(conn.toId);
-            const pathD = buildSagBezierPath(p1, p2, false);
-            return (
-              <g key={conn.id}>
-                {/* Soft dark shadow strand */}
-                <path
-                  d={pathD}
-                  fill="none"
-                  stroke="rgba(0, 0, 0, 0.55)"
-                  strokeWidth="4.8"
-                  strokeLinecap="round"
-                  transform="translate(0, 3.5)"
-                />
-                {/* Deep crimson wool core */}
-                <path
-                  d={pathD}
-                  fill="none"
-                  stroke="#be123c"
-                  strokeWidth="3.2"
-                  strokeLinecap="round"
-                  filter="url(#stringShadow)"
-                />
-                {/* Bright crimson highlight fiber */}
-                <path
-                  d={pathD}
-                  fill="none"
-                  stroke="#fda4af"
-                  strokeWidth="1.15"
-                  strokeOpacity="0.78"
-                  strokeLinecap="round"
-                />
-                {/* Pinhead knot wraps */}
-                <circle cx={p1.x} cy={p1.y} r="4.5" fill="none" stroke="#e11d48" strokeWidth="1.8" />
-                <circle cx={p2.x} cy={p2.y} r="4.5" fill="none" stroke="#e11d48" strokeWidth="1.8" />
-              </g>
-            );
-          })}
-
-          {/* Live Elastic Red String Stretching from First Pushpin to Cursor */}
-          {selectedPinCoords && cursorPx && (
-            <g>
-              <path
-                d={buildSagBezierPath(selectedPinCoords, cursorPx, true)}
-                fill="none"
-                stroke="rgba(0, 0, 0, 0.45)"
-                strokeWidth="4"
-                strokeLinecap="round"
-                transform="translate(0, 3)"
-              />
-              <path
-                d={buildSagBezierPath(selectedPinCoords, cursorPx, true)}
-                fill="none"
-                stroke="#f43f5e"
-                strokeWidth="2.8"
-                strokeDasharray="7 5"
-                strokeLinecap="round"
-                filter="url(#liveStringGlow)"
-              />
-              <path
-                d={buildSagBezierPath(selectedPinCoords, cursorPx, true)}
-                fill="none"
-                stroke="#fde68a"
-                strokeWidth="1"
-                strokeOpacity="0.7"
-                strokeDasharray="7 5"
-                strokeLinecap="round"
-              />
-              <circle
-                cx={cursorPx.x}
-                cy={cursorPx.y}
-                r="5"
-                fill="#fb7185"
-                stroke="#fef08a"
-                strokeWidth="1.8"
-              />
-            </g>
-          )}
-        </svg>
-
-        {/* Draggable Pinned Evidence Polaroid Cards (Center-Anchored) */}
-        {pinnedItems.map((item) => {
-          const pos = getItemPos(item.id);
-          const tilt = getItemTilt(item.id);
-          const isSelected = selectedFirst === item.id;
-          const isDragging = draggingId === item.id;
-          const isSolved = BOARD_CONNECTIONS.some(
-            (c) =>
-              solvedConnections.includes(c.id) &&
-              (c.fromId === item.id || c.toId === item.id)
-          );
-          const imgBroken = !item.image || Boolean(brokenImages[item.image]);
-
-          return (
-            <div
-              key={item.id}
-              style={{
-                left: `${pos.x}%`,
-                top: `${pos.y}%`,
-                zIndex: isDragging ? 40 : isSelected ? 35 : 15,
-              }}
-              className="absolute -translate-x-1/2 -translate-y-1/2"
-            >
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    handleCardClick(item.id);
-                  }
+      {/* Framed Physical Corkboard Surface */}
+      <div className="flex-1 min-h-0 p-2 flex flex-col">
+        <div
+          ref={boardRef}
+          onPointerMove={handleBoardPointerMove}
+          onClick={() => {
+            if (selectedFirst) {
+              setSelectedFirst(null);
+              setCursorPx(null);
+            }
+          }}
+          className="flex-1 relative overflow-hidden select-none rounded-[2px] border-[6px] border-[#1A130D] shadow-[inset_0_0_58px_rgba(0,0,0,0.72),0_10px_28px_rgba(0,0,0,0.7)]"
+          style={{
+            backgroundColor: '#2A2118',
+            backgroundImage:
+              'radial-gradient(rgba(234, 228, 217, 0.05) 1px, transparent 0), radial-gradient(rgba(15, 10, 6, 0.42) 1px, transparent 0), radial-gradient(ellipse at 50% 34%, rgba(184, 147, 90, 0.09) 0%, rgba(31, 24, 18, 0.4) 60%, rgba(12, 9, 6, 0.72) 100%)',
+            backgroundSize: '18px 18px, 14px 14px, 100% 100%',
+            backgroundPosition: '0 0, 7px 7px, 0 0',
+          }}
+        >
+          {/* Inline Non-Match Note */}
+          <AnimatePresence>
+            {feedback && !feedback.ok && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 8 }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setFeedback(null);
                 }}
-                onPointerDown={(e) => handleCardPointerDown(e, item.id)}
-                onPointerMove={handleCardPointerMove}
-                onPointerUp={(e) => handleCardPointerUp(e, item.id)}
-                onPointerCancel={handleCardPointerCancel}
-                style={{
-                  transform: `rotate(${tilt}deg) scale(${isDragging ? 1.05 : isSelected ? 1.03 : 1})`,
-                }}
-                className={`relative w-[176px] h-[156px] rounded-[4px] p-2 pb-2.5 flex flex-col bg-[#f2ede2] text-left touch-none select-none transition-shadow duration-150 ${
-                  isDragging
-                    ? 'cursor-grabbing shadow-[0_24px_45px_rgba(0,0,0,0.82)]'
-                    : 'cursor-grab hover:shadow-[0_18px_36px_rgba(0,0,0,0.78)] shadow-[0_12px_28px_rgba(0,0,0,0.68)]'
-                } ${
-                  isSelected
-                    ? 'ring-[3px] ring-amber-400 border border-amber-300'
-                    : isSolved
-                    ? 'ring-2 ring-rose-600/80 border border-[#d6cfc0]'
-                    : 'border border-[#d8d0c0] hover:ring-2 hover:ring-amber-400/70'
-                }`}
+                className="absolute bottom-3 left-1/2 -translate-x-1/2 z-40 max-w-lg px-4 py-2 rounded-[2px] bg-[#1C1414]/95 border border-[#9B2C2C]/65 text-xs text-[#EAE4D9] shadow-xl flex items-start gap-2.5 cursor-pointer"
               >
-                {/* Centered 3D Crimson / Brass Pushpin Head */}
-                <div
-                  className="absolute -top-[10px] left-1/2 -translate-x-1/2 z-30 pointer-events-none"
-                  aria-hidden="true"
-                >
-                  <span
-                    className="block w-5 h-5 rounded-full shadow-[0_3px_6px_rgba(0,0,0,0.75)] border"
-                    style={{
-                      background: isSelected
-                        ? 'radial-gradient(circle at 32% 30%, #fef08a 0%, #f59e0b 55%, #92400e 100%)'
-                        : isSolved
-                        ? 'radial-gradient(circle at 32% 30%, #fda4af 0%, #e11d48 52%, #7f1d1d 100%)'
-                        : 'radial-gradient(circle at 32% 30%, #fde68a 0%, #b45309 55%, #451a03 100%)',
-                      borderColor: isSelected
-                        ? '#fef3c7'
-                        : isSolved
-                        ? '#fecdd3'
-                        : '#fcd34d',
-                    }}
+                <AlertCircle className="w-4 h-4 text-[#C25454] shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-semibold text-[#EAE4D9]">{feedback.title}: </span>
+                  <span className="text-[#CFC6B8]">{feedback.text}</span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* SVG Dried-Crimson Cotton Twine Layer (Pushpin-to-Pushpin) */}
+          <svg
+            className="absolute inset-0 w-full h-full pointer-events-none z-20"
+            viewBox={`0 0 ${boardSize.width} ${boardSize.height}`}
+            preserveAspectRatio="none"
+          >
+            <defs>
+              <filter id="twineShadow" x="-15%" y="-15%" width="130%" height="130%">
+                <feDropShadow
+                  dx="0"
+                  dy="4"
+                  stdDeviation="2.2"
+                  floodColor="#000000"
+                  floodOpacity="0.65"
+                />
+              </filter>
+            </defs>
+
+            {/* Confirmed Dried-Crimson Cotton Twine */}
+            {solvedConnectionObjects.map((conn) => {
+              const p1 = getPinPixel(conn.fromId);
+              const p2 = getPinPixel(conn.toId);
+              const pathD = buildSagBezierPath(p1, p2, false);
+              return (
+                <g key={conn.id}>
+                  <path
+                    d={pathD}
+                    fill="none"
+                    stroke="rgba(0, 0, 0, 0.52)"
+                    strokeWidth="4.2"
+                    strokeLinecap="round"
+                    transform="translate(0, 3.5)"
                   />
-                </div>
+                  <path
+                    d={pathD}
+                    fill="none"
+                    stroke="#8E2424"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    filter="url(#twineShadow)"
+                  />
+                  <path
+                    d={pathD}
+                    fill="none"
+                    stroke="#B85B5B"
+                    strokeWidth="0.9"
+                    strokeOpacity="0.48"
+                    strokeDasharray="3 3"
+                    strokeLinecap="round"
+                  />
+                  <circle
+                    cx={p1.x}
+                    cy={p1.y}
+                    r="4.5"
+                    fill="none"
+                    stroke="#8E2424"
+                    strokeWidth="1.6"
+                  />
+                  <circle
+                    cx={p2.x}
+                    cy={p2.y}
+                    r="4.5"
+                    fill="none"
+                    stroke="#8E2424"
+                    strokeWidth="1.6"
+                  />
+                </g>
+              );
+            })}
 
-                {/* Polaroid Photo Window */}
-                <div className="relative w-full h-[74px] shrink-0 rounded-[2px] overflow-hidden bg-[#0c1118] border border-slate-900/20">
-                  {!imgBroken && item.image ? (
-                    <img
-                      src={item.image}
-                      alt={item.title}
-                      draggable={false}
-                      onError={() =>
-                        setBrokenImages((prev) =>
-                          item.image ? { ...prev, [item.image]: true } : prev
-                        )
-                      }
-                      className="w-full h-full object-cover pointer-events-none"
+            {/* Live Elastic Cotton Twine Stretching from First Pushpin to Cursor */}
+            {selectedPinCoords && cursorPx && (
+              <g>
+                <path
+                  d={buildSagBezierPath(selectedPinCoords, cursorPx, true)}
+                  fill="none"
+                  stroke="rgba(0, 0, 0, 0.42)"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                  transform="translate(0, 3)"
+                />
+                <path
+                  d={buildSagBezierPath(selectedPinCoords, cursorPx, true)}
+                  fill="none"
+                  stroke="#9B2C2C"
+                  strokeWidth="2.4"
+                  strokeDasharray="6 4"
+                  strokeLinecap="round"
+                />
+                <circle
+                  cx={cursorPx.x}
+                  cy={cursorPx.y}
+                  r="4"
+                  fill="#9B2C2C"
+                  stroke="#EAE4D9"
+                  strokeWidth="1.2"
+                />
+              </g>
+            )}
+          </svg>
+
+          {/* Cream Matte Polaroid Prints Pinned to Cork */}
+          {pinnedItems.map((item) => {
+            const pos = getItemPos(item.id);
+            const tilt = getItemTilt(item.id);
+            const isSelected = selectedFirst === item.id;
+            const isDragging = draggingId === item.id;
+            const isSolved = BOARD_CONNECTIONS.some(
+              (c) =>
+                solvedConnections.includes(c.id) &&
+                (c.fromId === item.id || c.toId === item.id)
+            );
+            const imgBroken = !item.image || Boolean(brokenImages[item.image]);
+
+            return (
+              <div
+                key={item.id}
+                style={{
+                  left: `${pos.x}%`,
+                  top: `${pos.y}%`,
+                  zIndex: isDragging ? 40 : isSelected ? 35 : 15,
+                }}
+                className="absolute -translate-x-1/2 -translate-y-1/2"
+              >
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleCardClick(item.id);
+                    }
+                  }}
+                  onPointerDown={(e) => handleCardPointerDown(e, item.id)}
+                  onPointerMove={handleCardPointerMove}
+                  onPointerUp={(e) => handleCardPointerUp(e, item.id)}
+                  onPointerCancel={handleCardPointerCancel}
+                  style={{
+                    transform: `rotate(${tilt}deg) scale(${isDragging ? 1.04 : isSelected ? 1.02 : 1})`,
+                  }}
+                  className={`relative w-[166px] h-[122px] rounded-[2px] p-1.5 pb-2 flex flex-col bg-[#EAE3D2] text-left touch-none select-none transition-shadow duration-150 ${
+                    isDragging
+                      ? 'cursor-grabbing shadow-[0_22px_38px_rgba(0,0,0,0.82)]'
+                      : 'cursor-grab hover:shadow-[0_16px_30px_rgba(0,0,0,0.75)] shadow-[0_9px_22px_rgba(0,0,0,0.68)]'
+                  } ${
+                    isSelected
+                      ? 'ring-2 ring-[#B8935A] border border-[#B8935A]'
+                      : isSolved
+                      ? 'border border-[#9B2C2C]/65'
+                      : 'border border-[#C9BEA6] hover:border-[#B8935A]'
+                  }`}
+                >
+                  {/* Physical Metallic Brass / Dried-Crimson Pushpin */}
+                  <div
+                    className="absolute -top-[8px] left-1/2 -translate-x-1/2 z-30 pointer-events-none"
+                    aria-hidden="true"
+                  >
+                    <span
+                      className="block w-3.5 h-3.5 rounded-full shadow-[0_3px_5px_rgba(0,0,0,0.78)] border"
+                      style={{
+                        background: isSelected
+                          ? 'radial-gradient(circle at 32% 30%, #E8D2A6 0%, #B8935A 55%, #5C4626 100%)'
+                          : isSolved
+                          ? 'radial-gradient(circle at 32% 30%, #C76A6A 0%, #8E2424 52%, #471111 100%)'
+                          : 'radial-gradient(circle at 32% 30%, #D9C396 0%, #9A7843 58%, #47361C 100%)',
+                        borderColor: isSolved ? '#B55B5B' : '#D2BA8A',
+                      }}
                     />
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-800 to-slate-950 text-amber-400/80">
-                      <FileText className="w-5 h-5" />
-                      <span className="text-[8px] font-mono-terminal uppercase tracking-widest mt-0.5 text-slate-300">
-                        {item.category}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Subtle Act & Forensic Stamp */}
-                  <div className="absolute top-1 left-1 px-1.5 py-0.5 rounded-[2px] bg-black/75 text-[8px] font-mono-terminal font-bold uppercase tracking-wider text-amber-300">
-                    ACT {item.actFound}
                   </div>
-                  {isSolved && (
-                    <div className="absolute top-1 right-1 px-1.5 py-0.5 rounded-[2px] bg-rose-600/90 text-[8px] font-mono-terminal font-bold uppercase tracking-wider text-white">
-                      LINKED
-                    </div>
-                  )}
-                </div>
 
-                {/* Polaroid Paper Chin — Clean Non-Truncated Title */}
-                <div className="flex-1 pt-1.5 px-0.5 flex flex-col justify-between overflow-hidden">
-                  <div className="text-[10.5px] font-bold text-[#14171f] leading-[1.2] break-words">
-                    {item.title}
+                  {/* Matte Photo Window */}
+                  <div className="relative w-full h-[60px] shrink-0 overflow-hidden bg-[#141518] border border-[#1F1B18]/20">
+                    {!imgBroken && item.image ? (
+                      <img
+                        src={item.image}
+                        alt={item.title}
+                        draggable={false}
+                        onError={() =>
+                          setBrokenImages((prev) =>
+                            item.image ? { ...prev, [item.image]: true } : prev
+                          )
+                        }
+                        className="w-full h-full object-cover pointer-events-none contrast-[1.03] saturate-[0.9]"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center bg-[#1C1D21] text-[#A39B8F]">
+                        <FileText className="w-4 h-4" />
+                        <span className="text-[8px] font-mono-terminal uppercase tracking-widest mt-0.5">
+                          {item.category}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="absolute top-1 left-1 px-1 py-0.5 bg-[#0B0C0E]/82 text-[7.5px] font-mono-terminal uppercase tracking-wider text-[#EAE4D9]">
+                      Act {item.actFound}
+                    </div>
+                    {isSolved && (
+                      <div className="absolute top-1 right-1 px-1 py-0.5 bg-[#8E2424] text-[7.5px] font-mono-terminal uppercase tracking-wider text-[#EAE4D9]">
+                        Linked
+                      </div>
+                    )}
                   </div>
-                  <div className="text-[8.5px] font-mono-terminal uppercase tracking-wider text-[#645c4f] truncate">
-                    {item.category} • ACT {item.actFound} EXHIBIT
+
+                  {/* Polaroid Paper Chin Caption */}
+                  <div className="flex-1 pt-1.5 px-0.5 flex flex-col justify-between overflow-hidden">
+                    <div className="text-[10px] font-serif-noir font-bold text-[#1F1B18] leading-[1.18] break-words line-clamp-2">
+                      {item.title}
+                    </div>
+                    <div className="text-[8px] font-mono-terminal uppercase tracking-wider text-[#63594C] truncate">
+                      {item.category}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
-      {/* Right Deductions Log */}
-      <aside className="w-80 shrink-0 bg-[#090f18]/96 border-l border-slate-800 p-5 flex flex-col gap-4 overflow-y-auto">
-        <div>
-          <div className="text-[10px] font-bold uppercase tracking-[0.26em] text-rose-400">
-            Case Deductions
+      {/* Unobtrusive Bottom Deduction Ledger Tray */}
+      <section className="shrink-0 bg-[#141210] border-t border-white/10 px-4 py-2">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="text-[10px] font-mono-terminal uppercase tracking-[0.24em] text-[#B8935A]">
+              Case Deductions
+            </span>
+            <span className="text-[11px] font-mono-terminal text-[#A39B8F]">
+              ({solvedConnections.length} of {BOARD_CONNECTIONS.length} Confirmed)
+            </span>
           </div>
-          <h3 className="text-lg font-serif-noir font-bold text-slate-100 mt-0.5">
-            Connected Threads
-          </h3>
-        </div>
-
-        {feedback && !feedback.ok && (
-          <motion.div
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="p-3.5 rounded-xl border text-xs space-y-1 bg-rose-950/50 border-rose-500/45 text-rose-200"
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.playSfx('click');
+              setTrayExpanded((v) => !v);
+            }}
+            className="flex items-center gap-1 text-[11px] font-mono-terminal text-[#A39B8F] hover:text-[#EAE4D9] cursor-pointer transition"
           >
-            <div className="font-bold flex items-center gap-1.5">
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-              {feedback.title}
-            </div>
-            <p className="leading-relaxed opacity-90">{feedback.text}</p>
-          </motion.div>
-        )}
-
-        <div className="space-y-3">
-          {BOARD_CONNECTIONS.map((conn) => {
-            const solved = solvedConnections.includes(conn.id);
-            const isRecent = recentSolvedId === conn.id && solved;
-            return (
-              <div
-                key={conn.id}
-                className={`p-3.5 rounded-xl border text-xs space-y-1.5 transition ${
-                  solved
-                    ? isRecent
-                      ? 'bg-rose-950/35 border-rose-400/75 text-slate-100 shadow-[0_0_20px_rgba(225,29,72,0.22)]'
-                      : 'bg-slate-900/90 border-rose-500/40 text-slate-200'
-                    : 'bg-slate-950/65 border-slate-800/80 text-slate-500'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 font-bold">
-                  <span className={solved ? 'text-rose-300' : 'text-slate-500'}>
-                    {solved ? conn.deductionTitle : `Act ${conn.act} Deduction — Unlinked`}
-                  </span>
-                  {solved && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
-                </div>
-                <p className="leading-relaxed text-[11px]">
-                  {solved
-                    ? conn.deductionText
-                    : 'Connect the matching pair of evidence exhibits on the board to prove this breakthrough.'}
-                </p>
-              </div>
-            );
-          })}
+            {trayExpanded ? (
+              <>
+                Hide Ledger <ChevronDown className="w-3.5 h-3.5" />
+              </>
+            ) : (
+              <>
+                Show Ledger <ChevronUp className="w-3.5 h-3.5" />
+              </>
+            )}
+          </button>
         </div>
-      </aside>
+
+        {trayExpanded && (
+          <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            {BOARD_CONNECTIONS.map((conn) => {
+              const solved = solvedConnections.includes(conn.id);
+              const isRecent = recentSolvedId === conn.id && solved;
+              return (
+                <div
+                  key={conn.id}
+                  className={`px-3 py-2 rounded-[2px] border text-xs transition ${
+                    solved
+                      ? isRecent
+                        ? 'bg-[#E6DEC8] border-[#8E2424] text-[#1F1B18]'
+                        : 'bg-[#DFD6BE] border-[#B8A88A] text-[#1F1B18]'
+                      : 'bg-[#1A1714] border-dashed border-white/10 text-[#6E685F]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`text-[10px] font-mono-terminal font-bold uppercase tracking-wider truncate ${
+                        solved ? 'text-[#7F1D1D]' : 'text-[#A39B8F]'
+                      }`}
+                    >
+                      {solved ? conn.deductionTitle : `Act ${conn.act} · Unlinked Thread`}
+                    </span>
+                    {solved && (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#2F5233] shrink-0" />
+                    )}
+                  </div>
+                  <p
+                    className={`mt-0.5 text-[10.5px] leading-snug line-clamp-2 ${
+                      solved ? 'text-[#2B2520]' : 'text-[#6E685F]'
+                    }`}
+                  >
+                    {solved
+                      ? conn.deductionText
+                      : 'Connect the matching pair of pinned exhibits on the board above.'}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 };

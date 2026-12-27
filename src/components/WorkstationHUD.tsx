@@ -1,63 +1,145 @@
 import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Smartphone,
-  Compass,
-  Briefcase,
-  Network,
-  Globe,
-  Headphones,
-  Lightbulb,
-  SlidersHorizontal,
+  ArrowLeft,
   BookOpen,
+  Compass,
+  FileText,
+  FolderOpen,
+  Globe,
+  Home,
+  Maximize2,
+  Mic,
+  Network,
+  SlidersHorizontal,
+  Smartphone,
   Volume2,
   VolumeX,
-  Maximize2,
-  Home,
+  X,
 } from 'lucide-react';
 import { useGameStore } from '../engine/store';
 import { ACT_TITLES } from '../data/storyActs';
 import { AUDIO_RECORDINGS } from '../data/callsData';
-import { WorkspaceTab } from '../engine/types';
+import { CHAT_THREADS } from '../data/chatsData';
+import { EVIDENCE_ITEMS } from '../data/evidenceData';
+import { ActiveView } from '../engine/types';
 import { audioEngine } from '../engine/audioEngine';
+
+/** Minimal monochrome icon for Zoey's cracked phone so it reads distinctly from Adam's phone */
+const CrackedPhoneIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <rect x="6" y="2.5" width="12" height="19" rx="2" />
+    <path d="M11 18.5h2" />
+    <path d="M13.5 4.5 10.5 9.5l3 2.5-2.5 4.5" strokeWidth="1.4" opacity="0.85" />
+  </svg>
+);
+
+const VIEW_LABELS: Record<ActiveView, string> = {
+  prologue: 'Prologue',
+  desk_hub: 'Detective’s Desk',
+  adam_phone: 'Adam’s Phone',
+  zoey_phone: 'Zoey’s Phone',
+  scene: 'Field Scene',
+  evidence: 'Case Folder',
+  board: 'Suspect Board',
+  browser: 'Riverstone Web',
+  audio: 'Voice Recorder',
+};
+
+const TARGET_TOOL_LABELS: Record<string, string> = {
+  workstation: 'Adam’s Phone',
+  phones: 'Adam’s Phone',
+  adam_phone: 'Adam’s Phone',
+  zoey_phone: 'Zoey’s Phone',
+  scene: 'Field Scene',
+  desk: 'Case Folder',
+  evidence: 'Case Folder',
+  board: 'Suspect Board',
+  browser: 'Riverstone Web',
+  audio: 'Voice Recorder',
+  desk_hub: 'Detective’s Desk',
+};
 
 export const WorkstationHUD: React.FC = () => {
   const {
     currentAct,
-    activeTab,
-    setActiveTab,
+    activeView,
+    setActiveView,
+    returnToDesk,
     getCurrentObjective,
     hintTierRevealed,
     revealNextHint,
     unreadThreads,
     heardCalls,
     solvedAudioClues,
+    unlockedEvidence,
+    caseJournal,
     muted,
     toggleMute,
     openDossier,
     showDossierModal,
     setShowSaveModal,
     showSaveModal,
+    showNotebookDrawer,
+    setShowNotebookDrawer,
     setScreen,
     flags,
   } = useGameStore();
 
-  const [hintsOpen, setHintsOpen] = useState(false);
+  const [notebookTab, setNotebookTab] = useState<'lead' | 'clues' | 'notes'>('lead');
 
   useEffect(() => {
-    if (!hintsOpen) return;
+    if (!showNotebookDrawer) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setHintsOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowNotebookDrawer(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hintsOpen]);
+  }, [showNotebookDrawer, setShowNotebookDrawer]);
 
   const actInfo = ACT_TITLES[currentAct] ?? ACT_TITLES[1];
   const objective = getCurrentObjective();
   const revealedCount = hintTierRevealed[objective.id] || 0;
 
-  // Smart Audio Lab badge: ANY unlocked recording not yet in heardCalls OR with unsolved hasHiddenFrequency
-  const audioUnreadCount = AUDIO_RECORDINGS.filter((rec) => {
+  // Unread indicators per physical device/tool
+  const adamUnread = unreadThreads.some((tid) => {
+    const th = CHAT_THREADS.find((t) => t.id === tid);
+    return th?.phone === 'adam';
+  });
+
+  const zoeyUnread = unreadThreads.some((tid) => {
+    const th = CHAT_THREADS.find((t) => t.id === tid);
+    return th?.phone === 'zoey';
+  });
+
+  const sceneHasLead = Boolean(
+    (flags.lily_met_at_gate && !flags.boathouse_completed) ||
+      (flags.vault8_terminal_cracked && !flags.ada_flashback_completed) ||
+      (flags.deduced_harbor_location && !flags.ending_reached)
+  );
+
+  const boardHasLead = Boolean(
+    (flags.boathouse_completed && !flags.deduced_hit_and_run) ||
+      (flags.act2_started && !flags.deduced_crossbar) ||
+      (flags.ada_flashback_completed && !flags.deduced_unknown_is_brian) ||
+      (flags.damon_gave_map && !flags.deduced_harbor_location)
+  );
+
+  const browserHasLead = Boolean(flags.vault8_portal_unlocked && !flags.vault8_terminal_cracked);
+
+  const audioHasLead = AUDIO_RECORDINGS.some((rec) => {
     const unlocked = !rec.unlockedByFlag || Boolean(flags[rec.unlockedByFlag]);
     if (!unlocked) return false;
     const unheard = !heardCalls.includes(rec.id);
@@ -65,310 +147,427 @@ export const WorkstationHUD: React.FC = () => {
       rec.hasHiddenFrequency && !solvedAudioClues.includes(rec.id)
     );
     return unheard || unsolvedFrequency;
-  }).length;
+  });
 
-  const tabs: Array<{
-    id: WorkspaceTab;
+  const quickTools: Array<{
+    id: ActiveView;
     label: string;
-    shortLabel: string;
-    hotkey: string;
     icon: React.FC<{ className?: string }>;
-    badge?: number | boolean;
+    unread?: boolean;
   }> = [
-    {
-      id: 'workstation',
-      label: 'Dual Phones',
-      shortLabel: 'Phones',
-      hotkey: '1',
-      icon: Smartphone,
-      badge: unreadThreads.length > 0 ? unreadThreads.length : false,
-    },
-    {
-      id: 'scene',
-      label: 'Field Scene',
-      shortLabel: 'Scene',
-      hotkey: '2',
-      icon: Compass,
-      badge: Boolean(
-        (flags.lily_met_at_gate && !flags.boathouse_completed) ||
-          (flags.vault8_terminal_cracked && !flags.ada_flashback_completed) ||
-          (flags.deduced_harbor_location && !flags.ending_reached)
-      ),
-    },
-    {
-      id: 'desk',
-      label: 'Evidence Desk',
-      shortLabel: 'Desk',
-      hotkey: '3',
-      icon: Briefcase,
-    },
-    {
-      id: 'board',
-      label: 'Suspect Board',
-      shortLabel: 'Board',
-      hotkey: '4',
-      icon: Network,
-      badge: Boolean(
-        (flags.boathouse_completed && !flags.deduced_hit_and_run) ||
-          (flags.act2_started && !flags.deduced_crossbar) ||
-          (flags.ada_flashback_completed && !flags.deduced_unknown_is_brian) ||
-          (flags.damon_gave_map && !flags.deduced_harbor_location)
-      ),
-    },
-    {
-      id: 'browser',
-      label: 'Browser',
-      shortLabel: 'Browser',
-      hotkey: '5',
-      icon: Globe,
-      badge: Boolean(flags.vault8_portal_unlocked && !flags.vault8_terminal_cracked),
-    },
-    {
-      id: 'audio',
-      label: 'Audio Lab',
-      shortLabel: 'Audio Lab',
-      hotkey: '6',
-      icon: Headphones,
-      badge: audioUnreadCount > 0 ? audioUnreadCount : false,
-    },
+    { id: 'adam_phone', label: 'Adam’s Phone', icon: Smartphone, unread: adamUnread },
+    { id: 'zoey_phone', label: 'Zoey’s Phone', icon: CrackedPhoneIcon, unread: zoeyUnread },
+    { id: 'scene', label: 'Field Scene', icon: Compass, unread: sceneHasLead },
+    { id: 'evidence', label: 'Case Folder', icon: FolderOpen },
+    { id: 'board', label: 'Suspect Board', icon: Network, unread: boardHasLead },
+    { id: 'browser', label: 'Riverstone Web', icon: Globe, unread: browserHasLead },
+    { id: 'audio', label: 'Voice Recorder', icon: Mic, unread: audioHasLead },
   ];
 
-  return (
-    <header className="relative z-40 h-14 px-3 lg:px-4 bg-[#090f18]/95 backdrop-blur-md border-b border-slate-800/90 flex items-center justify-between gap-2 shrink-0">
-      {/* Left: Act Pill & Active Objective Quick-Jump */}
-      <div className="flex items-center gap-2 min-w-0 shrink">
-        <button
-          type="button"
-          onClick={() => setActiveTab(objective.targetTab)}
-          className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/22 border border-amber-500/35 shrink-0 text-left transition cursor-pointer max-w-[144px]"
-          title={`Current Lead: ${objective.title} (click to jump)`}
-        >
-          <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-amber-400 leading-none truncate">
-            {actInfo.label}
-          </div>
-          <div className="text-[11px] font-semibold text-amber-100 leading-tight mt-0.5 truncate">
-            {actInfo.title}
-          </div>
-        </button>
+  const unlockedClueItems = EVIDENCE_ITEMS.filter((item) => unlockedEvidence.includes(item.id));
+  const isDeskHub = activeView === 'desk_hub';
 
-        <button
-          type="button"
-          onClick={() => setActiveTab(objective.targetTab)}
-          className="hidden 2xl:flex flex-col text-left px-2.5 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 transition max-w-[240px] cursor-pointer"
-          title="Jump to active objective"
-        >
-          <span className="text-[9px] uppercase tracking-wider text-teal-400 font-semibold leading-none">
-            Current Lead
-          </span>
-          <span className="text-[11px] text-slate-200 truncate font-medium mt-0.5">
-            {objective.title}
-          </span>
-        </button>
-      </div>
-
-      {/* Center: Detective Workstation Navigation Tabs (Hotkeys 1-6) */}
-      <nav
-        className="flex items-center gap-0.5 lg:gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800/85 shrink-0"
-        aria-label="Detective Workstation Views"
+  const utilityIcons = (
+    <div className="flex items-center gap-0.5 shrink-0">
+      <button
+        type="button"
+        onClick={() => openDossier(null)}
+        className={`p-1.5 rounded transition cursor-pointer ${
+          showDossierModal
+            ? 'text-[#B8935A] bg-[#EAE4D9]/10'
+            : 'text-[#A39B8F] hover:text-[#EAE4D9] hover:bg-[#EAE4D9]/5'
+        }`}
+        title="Case Dossier & Timeline"
+        aria-label="Case Dossier"
       >
-        {tabs.map((t) => {
-          const Icon = t.icon;
-          const isActive = activeTab === t.id;
-          return (
-            <button
-              type="button"
-              key={t.id}
-              onClick={() => setActiveTab(t.id)}
-              title={`${t.label} (Key ${t.hotkey})`}
-              className={`relative flex items-center gap-1.5 px-2 lg:px-2.5 xl:px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                isActive
-                  ? 'bg-slate-800 text-amber-300 shadow-inner border border-amber-500/35'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/85 border border-transparent'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden md:inline xl:hidden">{t.shortLabel}</span>
-              <span className="hidden xl:inline">{t.label}</span>
-              <kbd className="hidden lg:inline-flex items-center justify-center text-[9px] font-mono-terminal px-1 py-[1px] rounded bg-slate-950/70 text-slate-500 border border-slate-800/80 leading-tight">
-                {t.hotkey}
-              </kbd>
+        <BookOpen className="w-4 h-4" />
+      </button>
 
-              {typeof t.badge === 'number' && t.badge > 0 ? (
-                <span className="ml-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-[9px] font-bold text-white flex items-center justify-center shadow-[0_0_8px_rgba(244,63,94,0.6)]">
-                  {t.badge}
-                </span>
-              ) : t.badge ? (
-                <span className="ml-0.5 flex h-2 w-2 relative">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </nav>
+      <button
+        type="button"
+        onClick={() => {
+          audioEngine.playSfx('click');
+          setShowSaveModal(true);
+        }}
+        className={`p-1.5 rounded transition cursor-pointer ${
+          showSaveModal
+            ? 'text-[#B8935A] bg-[#EAE4D9]/10'
+            : 'text-[#A39B8F] hover:text-[#EAE4D9] hover:bg-[#EAE4D9]/5'
+        }`}
+        title="Save Files & Audio Settings"
+        aria-label="Save and Audio Settings"
+      >
+        <SlidersHorizontal className="w-4 h-4" />
+      </button>
 
-      {/* Right: Case Dossier (J), Hints, Save/Audio Mixer, Mute (M), Fullscreen, Menu */}
-      <div className="flex items-center gap-1 lg:gap-1.5 shrink-0">
-        <button
-          type="button"
-          onClick={() => openDossier(null)}
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-            showDossierModal
-              ? 'bg-teal-500/20 border-teal-400/60 text-teal-200'
-              : 'bg-slate-900 hover:bg-slate-800 border-slate-700/75 text-teal-300/95'
-          }`}
-          title="Case Dossier & Timeline (Key J)"
-        >
-          <BookOpen className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden lg:inline">Dossier</span>
-          <kbd className="hidden xl:inline-flex items-center justify-center text-[9px] font-mono-terminal px-1 rounded bg-slate-950/70 text-slate-400 border border-slate-800 leading-tight">
-            J
-          </kbd>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            audioEngine.playSfx('click');
-            setHintsOpen((v) => !v);
-          }}
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-            hintsOpen
-              ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
-              : 'bg-slate-900 hover:bg-slate-800 border-slate-700/75 text-amber-300/95'
-          }`}
-          title="3-Tier Objective Hints"
-        >
-          <Lightbulb className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden lg:inline">Hints</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            audioEngine.playSfx('click');
-            setShowSaveModal(true);
-          }}
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-            showSaveModal
-              ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
-              : 'bg-slate-900 hover:bg-slate-800 border-slate-700/75 text-slate-200'
-          }`}
-          title="Save / Load Slots & Audio Mixer"
-        >
-          <SlidersHorizontal className="w-3.5 h-3.5 shrink-0 text-amber-300" />
-          <span className="hidden xl:inline">Save / Audio</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={toggleMute}
-          className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/75 text-slate-300 cursor-pointer transition"
-          title={muted ? 'Unmute Audio (Key M)' : 'Mute Audio (Key M)'}
-          aria-label={muted ? 'Unmute Audio' : 'Mute Audio'}
-        >
-          {muted ? (
-            <VolumeX className="w-3.5 h-3.5 text-rose-400" />
-          ) : (
-            <Volume2 className="w-3.5 h-3.5 text-teal-400" />
-          )}
-        </button>
-
-        {window.elmwoodDesktop && (
-          <button
-            type="button"
-            onClick={() => window.elmwoodDesktop?.toggleFullscreen()}
-            className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/75 text-slate-300 cursor-pointer transition"
-            title="Toggle Fullscreen"
-            aria-label="Toggle Fullscreen"
-          >
-            <Maximize2 className="w-3.5 h-3.5" />
-          </button>
+      <button
+        type="button"
+        onClick={toggleMute}
+        className="p-1.5 rounded text-[#A39B8F] hover:text-[#EAE4D9] hover:bg-[#EAE4D9]/5 transition cursor-pointer"
+        title={muted ? 'Unmute Audio' : 'Mute Audio'}
+        aria-label={muted ? 'Unmute Audio' : 'Mute Audio'}
+      >
+        {muted ? (
+          <VolumeX className="w-4 h-4 text-[#9B2C2C]" />
+        ) : (
+          <Volume2 className="w-4 h-4" />
         )}
+      </button>
 
+      {window.elmwoodDesktop && (
         <button
           type="button"
-          onClick={() => setScreen('menu')}
-          className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/75 text-slate-300 cursor-pointer transition"
-          title="Main Menu"
-          aria-label="Return to Main Menu"
+          onClick={() => window.elmwoodDesktop?.toggleFullscreen()}
+          className="p-1.5 rounded text-[#A39B8F] hover:text-[#EAE4D9] hover:bg-[#EAE4D9]/5 transition cursor-pointer"
+          title="Toggle Fullscreen"
+          aria-label="Toggle Fullscreen"
         >
-          <Home className="w-3.5 h-3.5" />
+          <Maximize2 className="w-3.5 h-3.5" />
         </button>
-      </div>
+      )}
 
-      {/* 3-Tier Hint Drawer */}
-      {hintsOpen && (
-        <>
-          <div
-            className="fixed inset-0 z-40"
-            onClick={() => setHintsOpen(false)}
-            aria-hidden="true"
-          />
-          <div className="absolute top-16 right-4 w-96 max-w-[calc(100vw-2rem)] rounded-2xl bg-[#0b121e]/98 backdrop-blur-xl border border-amber-500/35 shadow-2xl p-4 space-y-3 z-50">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-widest text-amber-400">
-                Detective Hint System (3 Tiers)
-              </span>
-              <button
-                type="button"
-                onClick={() => setHintsOpen(false)}
-                className="text-xs text-slate-400 hover:text-slate-200 cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
+      <button
+        type="button"
+        onClick={() => setScreen('menu')}
+        className="p-1.5 rounded text-[#A39B8F] hover:text-[#EAE4D9] hover:bg-[#EAE4D9]/5 transition cursor-pointer"
+        title="Main Menu"
+        aria-label="Return to Main Menu"
+      >
+        <Home className="w-4 h-4" />
+      </button>
+    </div>
+  );
 
+  return (
+    <>
+      {isDeskHub ? (
+        /* Ultra-light quiet utility strip on Desk Hub — never overlaps DeskHub's top corkboard edge */
+        <header className="relative z-40 h-9 px-4 bg-[#0B0C0E]/95 border-b border-[#EAE4D9]/8 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-typewriter text-[10px] uppercase tracking-[0.24em] text-[#6E685F] truncate">
+              Case #04 · {actInfo.label} · {actInfo.title}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              onClick={() => {
-                setActiveTab(objective.targetTab);
-                setHintsOpen(false);
-              }}
-              className="w-full text-left p-2.5 rounded-lg bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 transition cursor-pointer"
+              onClick={() => setShowNotebookDrawer(!showNotebookDrawer)}
+              className={`p-1.5 rounded transition cursor-pointer ${
+                showNotebookDrawer
+                  ? 'text-[#B8935A] bg-[#EAE4D9]/10'
+                  : 'text-[#A39B8F] hover:text-[#EAE4D9] hover:bg-[#EAE4D9]/5'
+              }`}
+              title="Field Notebook & Hints"
+              aria-label="Field Notebook and Hints"
             >
-              <div className="text-[10px] uppercase tracking-wider text-teal-400 font-semibold">
-                Active Lead • Click to Jump
-              </div>
-              <div className="text-xs font-semibold text-slate-100 mt-0.5">{objective.title}</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">{objective.description}</div>
+              <FileText className="w-3.5 h-3.5" />
+            </button>
+            <span className="h-3.5 w-px bg-[#EAE4D9]/12 mx-0.5" aria-hidden="true" />
+            {utilityIcons}
+          </div>
+        </header>
+      ) : (
+        /* Quiet, minimal diegetic bar on zoomed views */
+        <header className="relative z-40 h-11 px-3 sm:px-4 bg-[#0C0D0F]/90 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+          {/* Left: Back to Desk + Current View Label + Discreet Monochrome Quick-Switch Icons */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={returnToDesk}
+              className="flex items-center gap-1.5 text-xs font-medium text-[#EAE4D9] hover:text-[#B8935A] transition cursor-pointer shrink-0 py-1 pr-1"
+              title="Return to Detective’s Desk"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+              <span>Back to Desk</span>
             </button>
 
-            <div className="space-y-2">
-              {objective.hints.map((hint, idx) => {
-                const unlocked = idx < revealedCount;
+            <span className="h-3.5 w-px bg-[#EAE4D9]/14 shrink-0" aria-hidden="true" />
+
+            <span className="text-xs font-medium text-[#A39B8F] truncate hidden sm:inline">
+              {VIEW_LABELS[activeView]}
+            </span>
+
+            <span
+              className="h-3.5 w-px bg-[#EAE4D9]/10 shrink-0 hidden md:inline-block"
+              aria-hidden="true"
+            />
+
+            <nav
+              className="hidden md:flex items-center gap-0.5"
+              aria-label="Quick Tool Switcher"
+            >
+              {quickTools.map((tool) => {
+                const Icon = tool.icon;
+                const isActive = activeView === tool.id;
                 return (
-                  <div
-                    key={idx}
-                    className={`p-2.5 rounded-lg border text-xs ${
-                      unlocked
-                        ? 'bg-amber-500/10 border-amber-500/35 text-amber-100'
-                        : 'bg-slate-950/60 border-slate-800 text-slate-500'
+                  <button
+                    key={tool.id}
+                    type="button"
+                    onClick={() => setActiveView(tool.id)}
+                    title={tool.label}
+                    aria-label={tool.label}
+                    className={`relative w-7 h-7 flex items-center justify-center rounded transition cursor-pointer ${
+                      isActive
+                        ? 'text-[#B8935A]'
+                        : 'text-[#6E685F] hover:text-[#EAE4D9] hover:bg-[#EAE4D9]/5'
                     }`}
                   >
-                    <div className="text-[10px] font-bold uppercase tracking-wider mb-0.5 text-amber-400/90">
-                      Hint Tier {idx + 1}
-                    </div>
-                    {unlocked ? hint : 'Locked — click below if you need a nudge.'}
-                  </div>
+                    <Icon className="w-3.5 h-3.5" />
+                    {isActive && (
+                      <span
+                        className="absolute bottom-0.5 left-1.5 right-1.5 h-[1.5px] bg-[#B8935A]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {tool.unread && !isActive && (
+                      <span
+                        className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#9B2C2C]"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
                 );
               })}
-            </div>
-
-            {revealedCount < 3 && (
-              <button
-                type="button"
-                onClick={() => revealNextHint(objective.id)}
-                className="w-full py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer transition"
-              >
-                Reveal Hint Tier {revealedCount + 1} of 3
-              </button>
-            )}
+            </nav>
           </div>
-        </>
+
+          {/* Center: Subtle Clickable Objective Readout -> Opens Paper Field Notebook Drawer */}
+          <button
+            type="button"
+            onClick={() => setShowNotebookDrawer(!showNotebookDrawer)}
+            className="flex items-center gap-2 min-w-0 max-w-md px-2 py-1 rounded text-xs transition cursor-pointer hover:bg-[#EAE4D9]/5 group"
+            title="Open Field Notebook & Hints"
+          >
+            <FileText
+              className={`w-3.5 h-3.5 shrink-0 transition ${
+                showNotebookDrawer
+                  ? 'text-[#B8935A]'
+                  : 'text-[#9A7843] group-hover:text-[#B8935A]'
+              }`}
+            />
+            <span className="truncate text-[#A39B8F] group-hover:text-[#EAE4D9] transition">
+              <span className="text-[#B8935A] font-medium">{actInfo.label}</span>
+              <span className="mx-1.5 text-[#6E685F]">·</span>
+              <span>{objective.title}</span>
+            </span>
+          </button>
+
+          {/* Right: Quiet Monochrome Utility Icons */}
+          {utilityIcons}
+        </header>
       )}
-    </header>
+
+      {/* Tactile Paper Field Notebook & Hints Drawer */}
+      <AnimatePresence>
+        {showNotebookDrawer && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => setShowNotebookDrawer(false)}
+              className="fixed inset-0 z-40 bg-black/45"
+              aria-hidden="true"
+            />
+            <motion.aside
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              role="dialog"
+              aria-label="Field Notebook and Hints"
+              className="fixed top-13 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-5 z-50 w-[min(430px,calc(100vw-1.5rem))] max-h-[min(78vh,620px)] paper-surface rounded-sm border border-[#1F1B18]/25 shadow-[0_24px_60px_rgba(0,0,0,0.72)] flex flex-col overflow-hidden"
+            >
+              {/* Subtle top spine band */}
+              <div className="px-5 py-3.5 bg-[#D9CEB2] border-b border-[#1F1B18]/15 flex items-start justify-between gap-3 shrink-0">
+                <div className="min-w-0">
+                  <div className="font-typewriter text-[10px] uppercase tracking-[0.22em] text-[#524940]">
+                    Field Notebook · {actInfo.label}
+                  </div>
+                  <h2 className="font-serif-noir text-base font-bold text-[#1F1B18] truncate mt-0.5">
+                    {actInfo.title}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowNotebookDrawer(false)}
+                  className="p-1 text-[#524940] hover:text-[#1F1B18] transition cursor-pointer"
+                  aria-label="Close Field Notebook"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Paper Tab Strip */}
+              <div className="px-5 pt-2.5 bg-[#E6DEC8] border-b border-[#1F1B18]/12 flex items-center gap-5 shrink-0">
+                {(
+                  [
+                    { id: 'lead', label: 'Current Lead & Hints' },
+                    { id: 'clues', label: `Clues (${unlockedClueItems.length})` },
+                    { id: 'notes', label: `Journal (${caseJournal.length})` },
+                  ] as const
+                ).map((tab) => {
+                  const active = notebookTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        audioEngine.playSfx('click');
+                        setNotebookTab(tab.id);
+                      }}
+                      className={`pb-2 text-xs font-medium transition cursor-pointer border-b-2 ${
+                        active
+                          ? 'border-[#9B2C2C] text-[#1F1B18] font-semibold'
+                          : 'border-transparent text-[#524940] hover:text-[#1F1B18]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Notebook Page Body */}
+              <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+                {notebookTab === 'lead' && (
+                  <>
+                    <div className="border-l-2 border-[#9B2C2C] pl-3.5 py-0.5 space-y-1.5">
+                      <div className="font-typewriter text-[10px] uppercase tracking-[0.2em] text-[#9B2C2C]">
+                        Active Objective
+                      </div>
+                      <div className="font-serif-noir text-sm font-bold text-[#1F1B18]">
+                        {objective.title}
+                      </div>
+                      <p className="text-xs text-[#524940] leading-relaxed">
+                        {objective.description}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setActiveView(objective.targetTab)}
+                        className="inline-flex items-center gap-1 pt-1 text-xs font-semibold text-[#1F1B18] underline decoration-[#9A7843] underline-offset-4 hover:text-[#9B2C2C] transition cursor-pointer"
+                      >
+                        Open {TARGET_TOOL_LABELS[objective.targetTab] ?? 'Tool'} →
+                      </button>
+                    </div>
+
+                    <div className="h-px bg-[#1F1B18]/12" />
+
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-typewriter text-[10px] uppercase tracking-[0.2em] text-[#524940]">
+                          Investigation Nudges
+                        </span>
+                        <span className="font-typewriter text-[10px] text-[#524940]">
+                          {revealedCount} / 3 revealed
+                        </span>
+                      </div>
+
+                      {objective.hints.map((hint, idx) => {
+                        const unlocked = idx < revealedCount;
+                        return (
+                          <div
+                            key={idx}
+                            className={`p-3 rounded-sm border text-xs leading-relaxed ${
+                              unlocked
+                                ? 'bg-[#D9CEB2]/65 border-[#1F1B18]/20 text-[#1F1B18]'
+                                : 'bg-[#1F1B18]/[0.03] border-[#1F1B18]/10 text-[#524940]/75 italic'
+                            }`}
+                          >
+                            <div className="font-typewriter text-[10px] uppercase tracking-wider text-[#524940] mb-1 not-italic">
+                              Note 0{idx + 1}
+                            </div>
+                            {unlocked
+                              ? hint
+                              : 'Sealed — reveal below if you want a nudge on this lead.'}
+                          </div>
+                        );
+                      })}
+
+                      {revealedCount < 3 && (
+                        <button
+                          type="button"
+                          onClick={() => revealNextHint(objective.id)}
+                          className="w-full py-2 px-3 rounded-sm bg-[#1F1B18] hover:bg-[#322C27] text-[#EAE4D9] text-xs font-medium tracking-wide transition cursor-pointer"
+                        >
+                          Reveal Note 0{revealedCount + 1} of 3
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+
+                {notebookTab === 'clues' && (
+                  <div className="space-y-2">
+                    {unlockedClueItems.length === 0 ? (
+                      <p className="text-xs text-[#524940] italic py-4">
+                        No physical exhibits logged yet.
+                      </p>
+                    ) : (
+                      unlockedClueItems.map((item, index) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setActiveView('evidence')}
+                          className="w-full text-left p-2.5 rounded-sm bg-[#D9CEB2]/50 hover:bg-[#D9CEB2] border border-[#1F1B18]/15 transition cursor-pointer"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-typewriter text-[10px] uppercase tracking-wider text-[#524940]">
+                              EXH-{String(index + 1).padStart(2, '0')} · {item.category}
+                            </span>
+                            <span className="font-typewriter text-[10px] text-[#9A7843]">
+                              Act {item.actFound}
+                            </span>
+                          </div>
+                          <div className="font-serif-noir text-xs font-bold text-[#1F1B18] mt-0.5">
+                            {item.title}
+                          </div>
+                          <div className="text-[11px] text-[#524940] line-clamp-2 mt-0.5">
+                            {item.summary}
+                          </div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {notebookTab === 'notes' && (
+                  <div className="space-y-2.5">
+                    {caseJournal.slice(0, 8).map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="pb-2.5 border-b border-[#1F1B18]/12 last:border-b-0"
+                      >
+                        <div className="flex items-center justify-between font-typewriter text-[10px] text-[#524940]">
+                          <span>
+                            ACT {entry.act} · {entry.timestamp}
+                          </span>
+                          <span className="uppercase">{entry.tag}</span>
+                        </div>
+                        <div className="font-serif-noir text-xs font-bold text-[#1F1B18] mt-0.5">
+                          {entry.title}
+                        </div>
+                        <p className="text-[11px] text-[#524940] leading-relaxed mt-0.5">
+                          {entry.detail}
+                        </p>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => openDossier(null)}
+                      className="w-full py-2 text-xs font-medium text-[#1F1B18] border border-[#1F1B18]/25 hover:bg-[#D9CEB2] rounded-sm transition cursor-pointer"
+                    >
+                      Open Full Case Dossier & Timeline
+                    </button>
+                  </div>
+                )}
+              </div>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+    </>
   );
 };
-

@@ -1,42 +1,38 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Wifi,
+  AlertCircle,
+  ArrowUp,
   Battery,
-  BatteryWarning,
-  Signal,
-  ShieldAlert,
-  ShieldCheck,
-  Lock,
-  Unlock,
-  MessageSquare,
-  BookLock,
-  CheckCircle2,
-  AlertTriangle,
-  Images,
-  StickyNote,
-  Pin,
-  MapPin,
+  BatteryLow,
+  BookOpen,
   Camera,
+  Check,
   ChevronLeft,
   ChevronRight,
-  HelpCircle,
-  Sparkles,
-  Zap,
-  Fingerprint,
-  FileText,
+  Columns2,
   Cpu,
+  FileText,
+  Fingerprint,
+  HelpCircle,
+  Image as ImageIcon,
+  Lock,
+  MapPin,
+  MessageCircle,
   Package,
-  UserSearch,
-  ScanSearch,
-  Radio,
-  Eye,
+  Paperclip,
+  Pin,
+  Signal,
+  Smartphone,
+  StickyNote,
+  Wifi,
+  X,
 } from 'lucide-react';
 import { useGameStore } from '../engine/store';
 import { CHAT_THREADS, ZOEY_DIARY_PAGES } from '../data/chatsData';
 import { ZOEY_GALLERY_PHOTOS, ZOEY_NOTES } from '../data/zoeyPhoneData';
 import { EVIDENCE_ITEMS } from '../data/evidenceData';
-import { getCharacterDisplay } from '../data/characters';
+import { CHARACTERS, getCharacterDisplay } from '../data/characters';
 import { ChatThreadConfig, EvidenceItem, ZoeyPhotoItem } from '../engine/types';
 import { CharacterAvatar } from './CharacterAvatar';
 import { audioEngine } from '../engine/audioEngine';
@@ -46,8 +42,8 @@ type ZoeyAppTab = 'chats' | 'gallery' | 'notes' | 'diary';
 const ACT_CLOCKS: Record<number, string> = {
   1: '11:52 PM',
   2: '12:36 AM',
-  3: '01:58 AM',
-  4: '02:51 AM',
+  3: '1:58 AM',
+  4: '2:51 AM',
 };
 
 function getThreadDisplay(
@@ -66,6 +62,19 @@ function getThreadDisplay(
   };
 }
 
+function getCleanSubtitle(raw: string): string {
+  return raw
+    .replace(/Encrypted Line\s*[•·]\s*/i, '')
+    .replace(/Zoey’s Phone\s*[•·]\s*/i, '')
+    .replace(/\s*[•·]\s*Active Now/i, '')
+    .trim();
+}
+
+function getShortFirstName(name: string): string {
+  const first = name.split(' ')[0];
+  return first.length > 9 ? `${first.slice(0, 8)}…` : first;
+}
+
 function getCategoryIcon(category: EvidenceItem['category']) {
   switch (category) {
     case 'forensic':
@@ -81,37 +90,6 @@ function getCategoryIcon(category: EvidenceItem['category']) {
       return Package;
   }
 }
-
-const ContactAvatarSafe: React.FC<{
-  characterId: string;
-  size?: 'sm' | 'md' | 'lg';
-  ring?: boolean;
-  flags: Record<string, boolean | string | number>;
-  overrideInitials?: string;
-}> = ({ characterId, size = 'md', ring = false, flags, overrideInitials }) => {
-  const display = getCharacterDisplay(characterId, flags);
-  const dims =
-    size === 'sm' ? 'w-8 h-8 text-xs' : size === 'lg' ? 'w-14 h-14 text-lg' : 'w-10 h-10 text-sm';
-
-  if (display.hidePortrait) {
-    return (
-      <div
-        className={`${dims} relative rounded-full overflow-hidden shrink-0 flex items-center justify-center font-bold tracking-wider select-none`}
-        style={{
-          background: `radial-gradient(circle at 30% 25%, ${display.accentColor}38, #090d16 82%)`,
-          border: `1.5px solid ${ring ? display.accentColor : `${display.accentColor}66`}`,
-          boxShadow: ring ? `0 0 12px ${display.accentColor}44` : undefined,
-        }}
-      >
-        <span className="font-mono-terminal text-slate-100 drop-shadow">
-          {overrideInitials ?? display.initials}
-        </span>
-      </div>
-    );
-  }
-
-  return <CharacterAvatar characterId={characterId} size={size} ring={ring} />;
-};
 
 const ResilientPhoto: React.FC<{
   src?: string;
@@ -132,22 +110,14 @@ const ResilientPhoto: React.FC<{
   if (!src || failed) {
     return (
       <div
-        className={`${className} relative flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-[#0e1524] to-slate-950 border border-slate-700/60 overflow-hidden select-none`}
+        className={`${className} relative flex flex-col items-center justify-center bg-[#18191D] border border-white/[0.08] overflow-hidden select-none`}
       >
-        <div
-          className="absolute inset-0 opacity-20 pointer-events-none"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgba(148,163,184,0.18) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.18) 1px, transparent 1px)',
-            backgroundSize: compact ? '10px 10px' : '18px 18px',
-          }}
-        />
         <FallbackIcon
-          className={`${compact ? 'w-4 h-4' : 'w-6 h-6 mb-1.5'} text-amber-400/75 relative z-10`}
+          className={`${compact ? 'w-4 h-4' : 'w-5 h-5 mb-1.5'} text-[#A39B8F]/70`}
         />
         {!compact && (
-          <span className="text-[10px] font-mono-terminal uppercase tracking-widest text-slate-400 px-2 text-center relative z-10 line-clamp-2">
-            {fallbackLabel ?? 'Forensic Capture'}
+          <span className="text-[10px] font-mono-terminal uppercase tracking-wider text-[#7A756D] px-2 text-center line-clamp-2">
+            {fallbackLabel ?? 'Exhibit Photo'}
           </span>
         )}
       </div>
@@ -165,62 +135,55 @@ const ResilientPhoto: React.FC<{
   );
 };
 
+/**
+ * Delicate hairline cracked-glass corner fracture for Zoey's recovered phone.
+ * Neutral glass glint only — never obscures readability.
+ */
 const CrackedGlassOverlay: React.FC = () => (
   <svg
-    viewBox="0 0 360 640"
+    viewBox="0 0 360 720"
     preserveAspectRatio="none"
     aria-hidden="true"
-    className="pointer-events-none select-none absolute inset-0 w-full h-full z-30 opacity-80"
+    className="pointer-events-none select-none absolute inset-0 w-full h-full z-30 opacity-45"
   >
     <defs>
-      <linearGradient id="crackGlint" x1="1" y1="0" x2="0.4" y2="0.5">
-        <stop offset="0%" stopColor="#fef3c7" stopOpacity="0.42" />
-        <stop offset="45%" stopColor="#e2e8f0" stopOpacity="0.22" />
-        <stop offset="100%" stopColor="#94a3b8" stopOpacity="0" />
+      <linearGradient id="zoeyCrackNeutral" x1="1" y1="0" x2="0.45" y2="0.45">
+        <stop offset="0%" stopColor="#EAE4D9" stopOpacity="0.48" />
+        <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.18" />
+        <stop offset="100%" stopColor="#A39B8F" stopOpacity="0" />
       </linearGradient>
     </defs>
 
-    {/* Top-right impact spiderweb fracture */}
     <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-      {/* Subtle dark refraction shadow */}
-      <g stroke="rgba(2, 6, 23, 0.55)" strokeWidth="1.2" transform="translate(0.7, 0.9)">
-        <path d="M358 14 L322 44 L292 61 L254 96" />
-        <path d="M322 44 L310 92 L286 138" />
-        <path d="M322 44 L356 76" />
-        <path d="M339 29 L302 22 L274 6" />
-        <path d="M292 61 L262 56" />
-        <path d="M310 92 L344 114" />
+      <g stroke="rgba(0, 0, 0, 0.45)" strokeWidth="1" transform="translate(0.6, 0.8)">
+        <path d="M358 18 L328 46 L300 60 L268 88" />
+        <path d="M328 46 L318 88 L298 128" />
+        <path d="M328 46 L356 72" />
+        <path d="M342 32 L310 24 L286 10" />
       </g>
 
-      {/* Primary bright hairline fracture */}
-      <g stroke="url(#crackGlint)" strokeWidth="0.9">
-        <path d="M358 14 L322 44 L292 61 L254 96" />
-        <path d="M322 44 L310 92 L286 138" />
-        <path d="M322 44 L356 76" />
-        <path d="M339 29 L302 22 L274 6" />
-        <path d="M292 61 L262 56" />
-        <path d="M310 92 L344 114" />
+      <g stroke="url(#zoeyCrackNeutral)" strokeWidth="0.75">
+        <path d="M358 18 L328 46 L300 60 L268 88" />
+        <path d="M328 46 L318 88 L298 128" />
+        <path d="M328 46 L356 72" />
+        <path d="M342 32 L310 24 L286 10" />
       </g>
 
-      {/* Fine micro-splinters */}
-      <g stroke="rgba(255, 255, 255, 0.16)" strokeWidth="0.55">
-        <path d="M342 36 L332 62 L352 94" />
-        <path d="M322 44 L286 38" />
-        <path d="M300 74 L276 82" />
-        <path d="M316 70 L334 78" />
-        {/* Tiny secondary corner chip near bottom-left bezel */}
-        <path d="M4 608 L26 622 L42 638" />
-        <path d="M26 622 L12 636" />
+      <g stroke="rgba(255, 255, 255, 0.14)" strokeWidth="0.45">
+        <path d="M344 38 L336 62 L352 88" />
+        <path d="M308 72 L286 78" />
+        <path d="M4 686 L22 700 L36 716" />
       </g>
-
-      {/* Faint impact point glint */}
-      <circle cx="322" cy="44" r="2.2" fill="rgba(254, 243, 199, 0.22)" />
     </g>
   </svg>
 );
 
 export const PhoneDevice: React.FC = () => {
   const {
+    activeView,
+    setActiveView,
+    phoneCompareMode,
+    togglePhoneCompareMode,
     currentAct,
     flags,
     chatLogs,
@@ -239,22 +202,36 @@ export const PhoneDevice: React.FC = () => {
     setFlag,
   } = useGameStore();
 
+  const heldPhone: 'adam' | 'zoey' = activeView === 'zoey_phone' ? 'zoey' : 'adam';
+
+  const [adamScreen, setAdamScreen] = useState<'list' | 'thread'>('thread');
   const [zoeyTab, setZoeyTab] = useState<ZoeyAppTab>('chats');
   const [selectedGalleryPhoto, setSelectedGalleryPhoto] = useState<ZoeyPhotoItem | null>(null);
   const [diaryInputs, setDiaryInputs] = useState<Record<string, string>>({});
   const [diaryErrors, setDiaryErrors] = useState<Record<string, string>>({});
   const [diaryHintsOpen, setDiaryHintsOpen] = useState<Record<string, boolean>>({});
+  const [diaryShakeId, setDiaryShakeId] = useState<string | null>(null);
+  const [evidencePickerOpen, setEvidencePickerOpen] = useState(true);
   const [proofError, setProofError] = useState<string | null>(null);
-  const [shatterBanner, setShatterBanner] = useState<{ title: string; evidenceTitle: string } | null>(
-    null
-  );
+  const [acceptedToast, setAcceptedToast] = useState<{
+    title: string;
+    evidenceTitle: string;
+  } | null>(null);
 
   const adamBottomRef = useRef<HTMLDivElement | null>(null);
 
-  const adamThreads = CHAT_THREADS.filter(
-    (t) => t.phone === 'adam' && (!t.unlockedByFlag || Boolean(flags[t.unlockedByFlag]))
+  const adamThreads = useMemo(
+    () =>
+      CHAT_THREADS.filter(
+        (t) => t.phone === 'adam' && (!t.unlockedByFlag || Boolean(flags[t.unlockedByFlag]))
+      ),
+    [flags]
   );
-  const zoeyThreads = CHAT_THREADS.filter((t) => t.phone === 'zoey');
+
+  const zoeyThreads = useMemo(
+    () => CHAT_THREADS.filter((t) => t.phone === 'zoey'),
+    []
+  );
 
   const currentAdamThread =
     adamThreads.find((t) => t.id === selectedAdamThread) ?? adamThreads[0];
@@ -265,7 +242,14 @@ export const PhoneDevice: React.FC = () => {
   const adamActiveNodeId = currentAdamThread ? activeChatNodes[currentAdamThread.id] : null;
   const adamActiveNode =
     adamActiveNodeId && currentAdamThread ? currentAdamThread.nodes[adamActiveNodeId] : null;
-  const isAdamTyping = Boolean(currentAdamThread && typingThreads.includes(currentAdamThread.id));
+  const isAdamTyping = Boolean(
+    currentAdamThread && typingThreads.includes(currentAdamThread.id)
+  );
+
+  const adamUnreadCount = adamThreads.filter((t) => unreadThreads.includes(t.id)).length;
+  const otherAdamUnreadCount = adamThreads.filter(
+    (t) => t.id !== currentAdamThread?.id && unreadThreads.includes(t.id)
+  ).length;
 
   const currentAdamHeader = currentAdamThread
     ? getThreadDisplay(currentAdamThread, flags)
@@ -273,20 +257,43 @@ export const PhoneDevice: React.FC = () => {
   const currentAdamContactDisplay = currentAdamThread
     ? getCharacterDisplay(currentAdamThread.contactId, flags)
     : null;
+  const currentAdamProfile = currentAdamThread
+    ? CHARACTERS[currentAdamThread.contactId]
+    : null;
 
   const unlockedDiaryCount = ZOEY_DIARY_PAGES.filter((p) =>
     Boolean(p.unlockFlag && flags[p.unlockFlag])
   ).length;
+  const uninspectedPhotoCount = ZOEY_GALLERY_PHOTOS.length - inspectedZoeyPhotos.length;
 
+  // Auto-scroll Adam's message feed smoothly
   useEffect(() => {
-    adamBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [adamMessages.length, isAdamTyping, selectedAdamThread]);
+    if (adamScreen === 'thread') {
+      adamBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [adamMessages.length, isAdamTyping, selectedAdamThread, adamScreen]);
 
+  // Open photo-picker automatically whenever a confrontation activates
   useEffect(() => {
-    if (!shatterBanner) return;
-    const timer = window.setTimeout(() => setShatterBanner(null), 3000);
+    if (adamActiveNode?.confrontation) {
+      setEvidencePickerOpen(true);
+      setProofError(null);
+    }
+  }, [adamActiveNode?.id, adamActiveNode?.confrontation]);
+
+  // Clear accepted evidence toast after 3s
+  useEffect(() => {
+    if (!acceptedToast) return;
+    const timer = window.setTimeout(() => setAcceptedToast(null), 3000);
     return () => window.clearTimeout(timer);
-  }, [shatterBanner]);
+  }, [acceptedToast]);
+
+  const handleSelectAdamThread = (threadId: string) => {
+    setProofError(null);
+    setAcceptedToast(null);
+    selectThread('adam', threadId);
+    setAdamScreen('thread');
+  };
 
   const handleUnlockDiary = (pageId: string, expected: string, flag?: string) => {
     const val = (diaryInputs[pageId] || '').trim().toUpperCase();
@@ -296,9 +303,11 @@ export const PhoneDevice: React.FC = () => {
       setDiaryErrors((e) => ({ ...e, [pageId]: '' }));
     } else {
       audioEngine.playSfx('alert');
+      setDiaryShakeId(pageId);
+      window.setTimeout(() => setDiaryShakeId(null), 420);
       setDiaryErrors((e) => ({
         ...e,
-        [pageId]: 'Incorrect keyword. Check Zoey’s recovered chats, notes, or hint.',
+        [pageId]: 'Passcode does not match. Check Zoey’s messages, notes, or hint.',
       }));
     }
   };
@@ -315,8 +324,9 @@ export const PhoneDevice: React.FC = () => {
     const res = presentEvidenceInChat(currentAdamThread.id, ev.id);
     if (res.ok) {
       setProofError(null);
-      setShatterBanner({
-        title: res.message,
+      setEvidencePickerOpen(false);
+      setAcceptedToast({
+        title: 'Contradiction Exposed',
         evidenceTitle: ev.title,
       });
     } else {
@@ -324,104 +334,62 @@ export const PhoneDevice: React.FC = () => {
     }
   };
 
-  const getChoiceToneClasses = (tone?: 'calm' | 'sharp' | 'empathetic' | 'confront') => {
-    switch (tone) {
-      case 'confront':
-        return 'border-rose-500/40 hover:border-rose-400/80 hover:bg-rose-500/15';
-      case 'empathetic':
-        return 'border-teal-500/35 hover:border-teal-400/75 hover:bg-teal-500/12';
-      case 'sharp':
-        return 'border-sky-500/35 hover:border-sky-400/75 hover:bg-sky-500/12';
-      case 'calm':
-      default:
-        return 'border-slate-700/80 hover:border-amber-400/65 hover:bg-amber-500/12';
-    }
-  };
+  // =========================================================================
+  // RENDER HELPER: ADAM LANE'S DARK-MODE SMARTPHONE
+  // =========================================================================
+  const renderAdamPhone = (compactWidth = false) => (
+    <div
+      className={`relative flex flex-col w-full ${
+        compactWidth ? 'max-w-[416px]' : 'max-w-[438px]'
+      } h-full max-h-[820px] min-h-0 rounded-[38px] p-[5px] bg-[#0E0F11] border border-white/10 shadow-[0_28px_72px_rgba(0,0,0,0.88)]`}
+    >
+      {/* Subtle matte metallic side hardware buttons */}
+      <div className="hidden sm:block absolute -left-[3px] top-24 w-[2.5px] h-8 rounded-l bg-[#26282D]" />
+      <div className="hidden sm:block absolute -left-[3px] top-36 w-[2.5px] h-12 rounded-l bg-[#26282D]" />
+      <div className="hidden sm:block absolute -right-[3px] top-32 w-[2.5px] h-14 rounded-r bg-[#26282D]" />
 
-  const getChoiceToneLabel = (tone?: 'calm' | 'sharp' | 'empathetic' | 'confront') => {
-    switch (tone) {
-      case 'confront':
-        return { text: 'PRESS', color: 'text-rose-300 bg-rose-500/15 border-rose-500/30' };
-      case 'empathetic':
-        return { text: 'TRUST', color: 'text-teal-300 bg-teal-500/15 border-teal-500/30' };
-      case 'sharp':
-        return { text: 'SHARP', color: 'text-sky-300 bg-sky-500/15 border-sky-500/30' };
-      case 'calm':
-        return { text: 'CALM', color: 'text-amber-300 bg-amber-500/15 border-amber-500/30' };
-      default:
-        return null;
-    }
-  };
+      {/* Inner OLED Display */}
+      <div className="relative flex-1 min-h-0 flex flex-col rounded-[33px] bg-[#121316] overflow-hidden">
+        {/* Subtle glass specular reflection */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-24 z-20"
+          style={{
+            background:
+              'linear-gradient(170deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0) 65%)',
+          }}
+        />
 
-  return (
-    <div className="w-full h-full grid grid-cols-1 lg:grid-cols-12 gap-5 p-4 lg:p-5 overflow-hidden">
-      {/* =====================================================================
-          LEFT DEVICE: ADAM LANE'S PHONE (7 COLS) — OBSIDIAN TITANIUM BEZEL
-         ===================================================================== */}
-      <div className="lg:col-span-7 h-full min-h-0 relative flex flex-col rounded-[32px] p-[5px] bg-gradient-to-b from-slate-600/75 via-slate-800/90 to-slate-900 shadow-[0_24px_65px_rgba(0,0,0,0.88),inset_0_1px_1px_rgba(255,255,255,0.18)]">
-        {/* Side hardware button accents */}
-        <div className="hidden lg:block absolute -left-[3px] top-24 w-[3px] h-10 rounded-l bg-slate-600/80" />
-        <div className="hidden lg:block absolute -left-[3px] top-38 w-[3px] h-14 rounded-l bg-slate-600/80" />
-        <div className="hidden lg:block absolute -right-[3px] top-32 w-[3px] h-16 rounded-r bg-slate-600/80" />
-
-        {/* Inner OLED Chassis */}
-        <div className="relative flex-1 min-h-0 flex flex-col rounded-[27px] bg-[#070b12] border border-slate-950 overflow-hidden">
-          {/* Subtle Top Glass Specular Reflection */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-28 z-20"
-            style={{
-              background:
-                'linear-gradient(168deg, rgba(255,255,255,0.085) 0%, rgba(148,163,184,0.03) 34%, rgba(255,255,255,0) 64%)',
-            }}
-          />
-
-          {/* Smartphone Top Status Bar */}
-          <div className="relative z-10 px-5 pt-2.5 pb-1.5 bg-[#05080e] flex items-center justify-between text-[11px] text-slate-300 select-none">
-            <span className="font-semibold tracking-tight tabular-nums text-slate-200 w-24">
-              {ACT_CLOCKS[currentAct] ?? '11:52 PM'}
-            </span>
-            {/* Dynamic Island / Earpiece Pill */}
-            <div className="h-4 w-24 rounded-full bg-black border border-slate-800/90 flex items-center justify-between px-2.5 shadow-inner">
-              <span className="w-8 h-1 rounded-full bg-slate-800" />
-              <span className="w-2 h-2 rounded-full bg-slate-900 border border-slate-700/80 relative">
-                <span className="absolute inset-0.5 rounded-full bg-sky-500/35" />
-              </span>
-            </div>
-            <div className="flex items-center justify-end gap-1.5 w-24 text-slate-300">
-              <Signal className="w-3.5 h-3.5 text-teal-400" />
-              <span className="text-[10px] font-bold tracking-tight text-slate-400">5G</span>
-              <Wifi className="w-3.5 h-3.5 text-teal-400" />
-              <span className="text-[10px] font-semibold text-emerald-400/90 tabular-nums">78%</span>
-              <Battery className="w-4 h-4 text-emerald-400" />
-            </div>
+        {/* Monochrome iOS/Android Status Bar */}
+        <div className="relative z-10 px-6 pt-3 pb-2 bg-[#121316] flex items-center justify-between text-[11px] text-[#EAE4D9]/85 select-none shrink-0">
+          <span className="font-medium tabular-nums tracking-tight w-20">
+            {ACT_CLOCKS[currentAct] ?? '11:52 PM'}
+          </span>
+          <div className="h-[18px] w-[76px] rounded-full bg-[#07080A] border border-white/[0.06]" />
+          <div className="flex items-center justify-end gap-1.5 w-20 text-[#A39B8F]">
+            <Signal className="w-3 h-3" />
+            <Wifi className="w-3 h-3" />
+            <span className="text-[10px] tabular-nums">78%</span>
+            <Battery className="w-3.5 h-3.5" />
           </div>
+        </div>
 
-          {/* Device Identity Strip */}
-          <div className="relative z-10 px-5 py-2 bg-[#080d16]/95 border-y border-slate-800/80 flex items-center justify-between text-[11px]">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.75)]" />
-              <span className="font-bold text-amber-300 tracking-[0.14em] uppercase">
-                Adam Lane • Case Phone
-              </span>
-            </div>
-            <span className="text-[10px] font-mono-terminal text-slate-500 tracking-wider">
-              RIVERSTONE ENCRYPTED LINE
-            </span>
-          </div>
-
-          {/* Main Split View: Contacts + Active Thread */}
-          <div className="flex-1 flex min-h-0 overflow-hidden">
-            {/* Contact Sidebar */}
-            <div className="w-52 xl:w-56 shrink-0 border-r border-slate-800/80 bg-[#070c14] flex flex-col overflow-y-auto">
-              <div className="px-3.5 py-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 border-b border-slate-800/60 flex items-center justify-between">
-                <span>Messages</span>
-                <span className="px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-300 tabular-nums">
-                  {adamThreads.length}
+        {/* =================================================================
+            VIEW A: MESSAGES INBOX LIST
+           ================================================================= */}
+        {adamScreen === 'list' && (
+          <div className="flex-1 min-h-0 flex flex-col">
+            <div className="px-5 pt-2 pb-3 border-b border-white/[0.07] bg-[#141518] shrink-0">
+              <div className="flex items-baseline justify-between">
+                <h2 className="text-xl font-semibold text-[#EAE4D9] tracking-tight">Messages</h2>
+                <span className="text-[11px] text-[#7A756D]">
+                  {adamThreads.length} {adamThreads.length === 1 ? 'thread' : 'threads'}
                 </span>
               </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto divide-y divide-white/[0.06]">
               {adamThreads.map((t) => {
-                const active = t.id === currentAdamThread?.id;
                 const unread = unreadThreads.includes(t.id);
                 const isThreadTyping = typingThreads.includes(t.id);
                 const lastMsg = (chatLogs[t.id] || []).slice(-1)[0];
@@ -430,289 +398,327 @@ export const PhoneDevice: React.FC = () => {
                 return (
                   <button
                     key={t.id}
-                    onClick={() => {
-                      setProofError(null);
-                      setShatterBanner(null);
-                      selectThread('adam', t.id);
-                    }}
-                    className={`w-full text-left px-3 py-3 border-b border-slate-800/50 flex items-center gap-2.5 transition cursor-pointer ${
-                      active
-                        ? 'bg-slate-800/75 border-l-2 border-l-amber-400'
-                        : 'hover:bg-slate-900/70 border-l-2 border-l-transparent'
-                    }`}
+                    type="button"
+                    onClick={() => handleSelectAdamThread(t.id)}
+                    className="w-full text-left px-4 py-3.5 hover:bg-[#1B1C20] active:bg-[#222428] transition flex items-center gap-3 cursor-pointer"
                   >
-                    <ContactAvatarSafe
-                      characterId={t.contactId}
-                      size="sm"
-                      ring={active}
-                      flags={flags}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1.5">
+                    <div className="relative flex items-center shrink-0">
+                      {unread && (
                         <span
-                          className={`text-xs font-semibold truncate ${
-                            active ? 'text-amber-50' : 'text-slate-200'
+                          className="w-2 h-2 rounded-full bg-[#9B2C2C] mr-2 shrink-0"
+                          aria-label="Unread messages"
+                        />
+                      )}
+                      <CharacterAvatar characterId={t.contactId} size="md" />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-[13.5px] truncate ${
+                            unread
+                              ? 'font-semibold text-[#EAE4D9]'
+                              : 'font-medium text-[#EAE4D9]/90'
                           }`}
                         >
                           {tDisplay.title}
                         </span>
-                        {unread && (
-                          <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 shadow-[0_0_8px_rgba(244,63,94,0.9)]" />
-                        )}
+                        <span className="text-[11px] text-[#7A756D] tabular-nums shrink-0">
+                          {lastMsg?.timestamp ?? ''}
+                        </span>
                       </div>
-                      <div className="text-[11px] truncate mt-0.5">
+                      <p className="text-xs text-[#A39B8F] line-clamp-2 mt-0.5 leading-snug">
                         {isThreadTyping ? (
-                          <span className="text-teal-400 font-medium italic">typing...</span>
+                          <span className="italic text-[#B8935A]">typing…</span>
                         ) : (
-                          <span className="text-slate-400">
-                            {lastMsg?.text ?? tDisplay.subtitle}
-                          </span>
+                          lastMsg?.text ?? getCleanSubtitle(tDisplay.subtitle)
                         )}
-                      </div>
+                      </p>
                     </div>
+
+                    <ChevronRight className="w-4 h-4 text-[#6E685F] shrink-0" />
                   </button>
                 );
               })}
             </div>
+          </div>
+        )}
 
-            {/* Active Chat Conversation Column */}
-            <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#0a1019] relative">
-              {currentAdamThread && currentAdamContactDisplay && (
-                <>
-                  {/* Clickable Active Chat Header -> Opens Suspect/Contact Dossier in 1 click */}
-                  <button
-                    type="button"
-                    onClick={() => openDossier(currentAdamThread.contactId)}
-                    title="Click to inspect full character dossier"
-                    className="w-full text-left px-4 py-3 border-b border-slate-800/85 bg-[#090e17] hover:bg-slate-900/90 transition flex items-center justify-between gap-3 cursor-pointer group shrink-0"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <ContactAvatarSafe
-                        characterId={currentAdamThread.contactId}
-                        size="md"
-                        ring
-                        flags={flags}
-                      />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-slate-100 truncate group-hover:text-amber-200 transition">
-                            {currentAdamHeader.title}
-                          </span>
-                          <span
-                            className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider uppercase border shrink-0"
-                            style={{
-                              color: currentAdamContactDisplay.accentColor,
-                              borderColor: `${currentAdamContactDisplay.accentColor}45`,
-                              backgroundColor: `${currentAdamContactDisplay.accentColor}15`,
-                            }}
-                          >
-                            {currentAdamContactDisplay.statusTag}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-teal-400/85 truncate mt-0.5">
-                          {currentAdamHeader.subtitle}
-                        </div>
+        {/* =================================================================
+            VIEW B: ACTIVE CONVERSATION THREAD
+           ================================================================= */}
+        {adamScreen === 'thread' && currentAdamThread && currentAdamContactDisplay && (
+          <div className="flex-1 min-h-0 flex flex-col relative">
+            {/* Authentic Top Conversation Bar */}
+            <div className="px-3 py-2.5 bg-[#15161A]/95 border-b border-white/[0.07] flex items-center justify-between gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playSfx('click');
+                  setAdamScreen('list');
+                }}
+                className="inline-flex items-center gap-0.5 text-xs font-medium text-[#A39B8F] hover:text-[#EAE4D9] transition cursor-pointer shrink-0 py-1 pr-1.5"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Messages</span>
+                {otherAdamUnreadCount > 0 && (
+                  <span className="ml-1 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[#9B2C2C] text-[10px] font-semibold text-[#EAE4D9] tabular-nums">
+                    {otherAdamUnreadCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openDossier(currentAdamThread.contactId)}
+                title="Open contact dossier"
+                className="flex items-center gap-2 min-w-0 group cursor-pointer"
+              >
+                <CharacterAvatar
+                  characterId={currentAdamThread.contactId}
+                  size="sm"
+                />
+                <div className="min-w-0 text-left">
+                  <div className="text-[13px] font-semibold text-[#EAE4D9] group-hover:text-white truncate leading-tight">
+                    {currentAdamHeader.title}
+                  </div>
+                  <div className="text-[10.5px] text-[#7A756D] truncate leading-tight mt-0.5">
+                    {getCleanSubtitle(currentAdamHeader.subtitle)}
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openDossier(currentAdamThread.contactId)}
+                title="Case Dossier"
+                aria-label="Open contact dossier"
+                className="p-1.5 rounded-full text-[#A39B8F] hover:text-[#EAE4D9] hover:bg-white/[0.06] transition cursor-pointer shrink-0"
+              >
+                <FileText className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Subtle 1-Click Contact Switcher Strip (Pinned Conversations) */}
+            {adamThreads.length > 1 && (
+              <div className="px-3 py-2 bg-[#141518] border-b border-white/[0.06] flex items-center gap-2.5 overflow-x-auto shrink-0">
+                {adamThreads.map((t) => {
+                  const active = t.id === currentAdamThread.id;
+                  const unread = unreadThreads.includes(t.id);
+                  const tDisplay = getThreadDisplay(t, flags);
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => handleSelectAdamThread(t.id)}
+                      className="flex flex-col items-center gap-1 shrink-0 group cursor-pointer focus:outline-none"
+                    >
+                      <div className="relative">
+                        <CharacterAvatar
+                          characterId={t.contactId}
+                          size="xs"
+                          ring={active}
+                          className={active ? 'opacity-100' : 'opacity-70 group-hover:opacity-100 transition-opacity'}
+                        />
+                        {unread && (
+                          <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#9B2C2C] border-2 border-[#141518]" />
+                        )}
+                      </div>
+                      <span
+                        className={`text-[10px] leading-none max-w-[54px] truncate transition-colors ${
+                          active
+                            ? 'text-[#EAE4D9] font-medium'
+                            : 'text-[#7A756D] group-hover:text-[#A39B8F]'
+                        }`}
+                      >
+                        {getShortFirstName(tDisplay.title)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Calm Evidence-Accepted Notification Banner */}
+            <AnimatePresence>
+              {acceptedToast && (
+                <motion.div
+                  initial={{ opacity: 0, y: -12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.22, ease: 'easeOut' }}
+                  className="absolute top-[116px] inset-x-4 z-30 pointer-events-none"
+                >
+                  <div className="rounded-xl bg-[#1C1D21]/95 border border-[#B8935A]/45 px-3.5 py-2.5 shadow-[0_12px_28px_rgba(0,0,0,0.72)] flex items-center gap-2.5">
+                    <div className="w-6 h-6 rounded-full bg-[#B8935A]/15 border border-[#B8935A]/40 flex items-center justify-center shrink-0">
+                      <Check className="w-3.5 h-3.5 text-[#B8935A]" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#EAE4D9]">
+                        {acceptedToast.title}
+                      </div>
+                      <div className="text-[11px] text-[#A39B8F] truncate">
+                        Sent: {acceptedToast.evidenceTitle}
                       </div>
                     </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-                    <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800/75 group-hover:bg-amber-500/15 border border-slate-700/70 group-hover:border-amber-400/50 text-[10px] font-semibold text-slate-300 group-hover:text-amber-200 transition shrink-0">
-                      <UserSearch className="w-3.5 h-3.5" />
-                      <span>Dossier</span>
-                      <ChevronRight className="w-3 h-3 opacity-70 group-hover:translate-x-0.5 transition-transform" />
-                    </div>
-                  </button>
+            {/* Message Feed — Pure Flat Dark-Mode Bubbles, ZERO Telemetry Headers */}
+            <div className="flex-1 overflow-y-auto px-3.5 py-3.5 space-y-2.5 min-h-0">
+              {adamMessages.map((msg, idx) => {
+                const isAdam = msg.sender === 'adam';
+                const prevMsg = adamMessages[idx - 1];
+                const nextMsg = adamMessages[idx + 1];
+                const sameAsPrev = prevMsg?.sender === msg.sender;
+                const sameAsNext = nextMsg?.sender === msg.sender;
 
-                  {/* Dramatic "CONTRADICTION SHATTERED!" Impact Banner */}
-                  <AnimatePresence>
-                    {shatterBanner && (
-                      <motion.div
-                        initial={{ opacity: 0, y: -24, scale: 0.92 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: -16, scale: 0.96 }}
-                        transition={{ type: 'spring', stiffness: 420, damping: 26 }}
-                        className="absolute top-[70px] inset-x-4 z-30 pointer-events-none"
-                      >
-                        <div className="relative overflow-hidden rounded-2xl border border-amber-400/80 bg-gradient-to-r from-rose-950/95 via-[#2a0c15]/95 to-amber-950/95 px-4 py-3 shadow-[0_14px_40px_rgba(225,29,72,0.55)]">
-                          <motion.div
-                            initial={{ x: '-100%' }}
-                            animate={{ x: '220%' }}
-                            transition={{ duration: 0.85, ease: 'easeOut' }}
-                            className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-amber-200/35 to-transparent skew-x-[-24deg]"
+                return (
+                  <motion.div
+                    key={msg.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.18, ease: 'easeOut' }}
+                    className={`flex flex-col ${isAdam ? 'items-end' : 'items-start'} ${
+                      sameAsPrev ? 'mt-0.5' : 'mt-2'
+                    }`}
+                  >
+                    <div
+                      className={`max-w-[82%] px-3.5 py-2 text-[13px] leading-[1.48] text-[#EAE4D9] ${
+                        isAdam
+                          ? 'bg-[#2B4C7E] rounded-[18px] rounded-br-[5px]'
+                          : 'bg-[#222428] rounded-[18px] rounded-bl-[5px]'
+                      }`}
+                    >
+                      {msg.image && (
+                        <div className="mb-2 -mx-1 rounded-xl overflow-hidden border border-white/10">
+                          <ResilientPhoto
+                            src={msg.image}
+                            alt="Attached evidence"
+                            fallbackLabel="Attached Exhibit"
+                            className="w-full max-w-[240px] h-36 object-cover"
                           />
-                          <div className="relative flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-2.5">
-                              <div className="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-300/60 flex items-center justify-center shrink-0">
-                                <Zap className="w-4 h-4 text-amber-300 fill-amber-300" />
-                              </div>
-                              <div>
-                                <div className="text-xs sm:text-sm font-black tracking-[0.16em] text-amber-300 uppercase drop-shadow">
-                                  {shatterBanner.title}
-                                </div>
-                                <div className="text-[11px] text-rose-100/90 font-medium">
-                                  Proof Accepted: {shatterBanner.evidenceTitle}
-                                </div>
-                              </div>
-                            </div>
-                            <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
-                          </div>
                         </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  {/* Message Feed */}
-                  <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 min-h-0">
-                    {adamMessages.map((msg) => {
-                      const isAdam = msg.sender === 'adam';
-                      const senderDisplay = getCharacterDisplay(msg.sender, flags);
-
-                      return (
-                        <motion.div
-                          key={msg.id}
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.22 }}
-                          className={`flex flex-col ${isAdam ? 'items-end' : 'items-start'}`}
-                        >
-                          <div
-                            className={`max-w-[84%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed shadow-md ${
-                              isAdam
-                                ? 'bg-gradient-to-br from-amber-500/25 via-amber-600/20 to-amber-700/15 border border-amber-500/40 text-amber-50 rounded-br-sm'
-                                : 'bg-slate-800/90 border border-slate-700/75 text-slate-100 rounded-bl-sm'
-                            }`}
-                            style={
-                              !isAdam
-                                ? { borderLeft: `2px solid ${senderDisplay.accentColor}99` }
-                                : undefined
-                            }
-                          >
-                            {!isAdam && (
-                              <div
-                                className="text-[10px] font-bold uppercase tracking-wider mb-1 flex items-center gap-1.5"
-                                style={{ color: senderDisplay.accentColor }}
-                              >
-                                <span
-                                  className="w-1.5 h-1.5 rounded-full shrink-0"
-                                  style={{ backgroundColor: senderDisplay.accentColor }}
-                                />
-                                {senderDisplay.name}
-                              </div>
-                            )}
-                            {msg.image && (
-                              <div className="mb-2 rounded-xl overflow-hidden border border-slate-700/80">
-                                <ResilientPhoto
-                                  src={msg.image}
-                                  alt="Evidence attachment"
-                                  fallbackLabel="Attached Exhibit Photo"
-                                  className="w-full max-w-[260px] h-36 object-cover"
-                                />
-                              </div>
-                            )}
-                            <p className="whitespace-pre-line">{msg.text}</p>
-                            <div className="text-[10px] text-slate-400/80 text-right mt-1.5 tabular-nums">
-                              {msg.timestamp}
-                            </div>
-                          </div>
-                        </motion.div>
-                      );
-                    })}
-
-                    {/* Live Animated Typing Indicator */}
-                    <AnimatePresence>
-                      {isAdamTyping && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 6 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: 4 }}
-                          className="flex flex-col items-start gap-1"
-                        >
-                          <span
-                            className="text-[10px] font-semibold tracking-wide pl-1"
-                            style={{ color: currentAdamContactDisplay.accentColor }}
-                          >
-                            {currentAdamContactDisplay.name} is typing...
-                          </span>
-                          <div className="flex items-center gap-1.5 px-3.5 py-2.5 w-fit rounded-2xl rounded-bl-sm bg-slate-800/85 border border-slate-700/70">
-                            {[0, 1, 2].map((dot) => (
-                              <motion.span
-                                key={dot}
-                                animate={{ y: [0, -4, 0], opacity: [0.45, 1, 0.45] }}
-                                transition={{
-                                  duration: 0.75,
-                                  repeat: Infinity,
-                                  delay: dot * 0.14,
-                                  ease: 'easeInOut',
-                                }}
-                                className="w-1.5 h-1.5 rounded-full"
-                                style={{ backgroundColor: currentAdamContactDisplay.accentColor }}
-                              />
-                            ))}
-                          </div>
-                        </motion.div>
                       )}
-                    </AnimatePresence>
-                    <div ref={adamBottomRef} />
+                      <p className="whitespace-pre-line">{msg.text}</p>
+                    </div>
+
+                    {(!sameAsNext || idx === adamMessages.length - 1) && (
+                      <span className="text-[10px] text-[#7A756D] tabular-nums mt-1 px-1">
+                        {msg.timestamp}
+                      </span>
+                    )}
+                  </motion.div>
+                );
+              })}
+
+              {/* Authentic Quiet Gray Typing Indicator */}
+              <AnimatePresence>
+                {isAdamTyping && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 4 }}
+                    className="flex items-start pt-1"
+                  >
+                    <div className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-[18px] rounded-bl-[5px] bg-[#222428]">
+                      {[0, 1, 2].map((dot) => (
+                        <motion.span
+                          key={dot}
+                          animate={{ y: [0, -3, 0], opacity: [0.38, 0.9, 0.38] }}
+                          transition={{
+                            duration: 0.85,
+                            repeat: Infinity,
+                            delay: dot * 0.16,
+                            ease: 'easeInOut',
+                          }}
+                          className="w-1.5 h-1.5 rounded-full bg-[#A39B8F]"
+                        />
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <div ref={adamBottomRef} />
+            </div>
+
+            {/* Bottom Reply Composer Sheet OR Attach Evidence Photo Picker */}
+            <div className="bg-[#15161A] border-t border-white/[0.08] px-3 py-2.5 shrink-0">
+              {/* Evidence Confrontation Composer + Photo-Picker Sheet */}
+              {!isAdamTyping && adamActiveNode?.confrontation && (
+                <div className="space-y-2.5">
+                  <div className="flex items-start justify-between gap-2 px-1">
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-medium uppercase tracking-[0.16em] text-[#B8935A]">
+                        Present Evidence
+                      </div>
+                      <p className="text-xs text-[#EAE4D9] leading-snug mt-0.5">
+                        {adamActiveNode.confrontation.prompt}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioEngine.playSfx('click');
+                        setEvidencePickerOpen((o) => !o);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#222428] hover:bg-[#2A2D33] border border-white/10 text-[11px] font-medium text-[#EAE4D9] shrink-0 cursor-pointer transition"
+                      title="Toggle evidence attachment picker"
+                    >
+                      <Paperclip className="w-3.5 h-3.5 text-[#B8935A]" />
+                      <span>{evidencePickerOpen ? 'Hide' : 'Attach'}</span>
+                    </button>
                   </div>
 
-                  {/* Reply Choices OR Dramatic Evidence Confrontation Drawer */}
-                  <div className="p-3.5 bg-[#070c14] border-t border-slate-800/90 space-y-2 shrink-0">
-                    {!isAdamTyping && adamActiveNode?.confrontation && (
+                  {proofError && (
+                    <motion.div
+                      key={proofError}
+                      initial={{ opacity: 0, x: -4 }}
+                      animate={{ opacity: 1, x: [0, -4, 4, -2, 2, 0] }}
+                      transition={{ duration: 0.3 }}
+                      className="text-[11px] px-3 py-2 rounded-xl bg-[#9B2C2C]/15 border border-[#9B2C2C]/40 text-[#EAE4D9] flex items-start gap-2"
+                    >
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#9B2C2C] mt-0.5" />
+                      <span className="leading-snug">{proofError}</span>
+                    </motion.div>
+                  )}
+
+                  <AnimatePresence initial={false}>
+                    {evidencePickerOpen && (
                       <motion.div
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="rounded-2xl bg-gradient-to-b from-rose-950/45 to-[#0b0d14] border border-rose-500/45 p-3 space-y-2.5 shadow-[0_0_25px_rgba(225,29,72,0.16)]"
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="overflow-hidden"
                       >
-                        <div className="flex items-start gap-2">
-                          <div className="w-7 h-7 rounded-lg bg-rose-500/20 border border-rose-500/40 flex items-center justify-center shrink-0 mt-0.5">
-                            <ShieldAlert className="w-4 h-4 text-rose-400" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-rose-400">
-                              Evidence Confrontation
-                            </div>
-                            <p className="text-xs font-semibold text-rose-50 leading-snug mt-0.5">
-                              {adamActiveNode.confrontation.prompt}
-                            </p>
-                          </div>
-                        </div>
-
-                        {proofError && (
-                          <motion.div
-                            key={proofError}
-                            initial={{ opacity: 0, x: -6 }}
-                            animate={{ opacity: 1, x: [0, -5, 5, -3, 3, 0] }}
-                            transition={{ duration: 0.35 }}
-                            className="text-[11px] px-3 py-2 rounded-xl border bg-rose-500/15 border-rose-500/45 text-rose-200 flex items-center gap-2"
-                          >
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-400" />
-                            <span>{proofError}</span>
-                          </motion.div>
-                        )}
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-0.5">
+                        <div className="grid grid-cols-2 gap-2 max-h-44 overflow-y-auto pt-0.5 pr-0.5">
                           {EVIDENCE_ITEMS.filter((e) => unlockedEvidence.includes(e.id)).map(
                             (ev) => (
                               <button
                                 key={ev.id}
+                                type="button"
                                 onClick={() => handlePresentProof(ev)}
-                                className="group flex items-center gap-2.5 p-2 rounded-xl bg-slate-900/90 hover:bg-rose-500/20 border border-slate-700/80 hover:border-rose-400/70 text-left transition cursor-pointer"
+                                className="group rounded-xl overflow-hidden bg-[#1C1D21] hover:bg-[#23252A] border border-white/[0.08] hover:border-[#B8935A]/50 text-left transition cursor-pointer flex flex-col"
                               >
-                                <ResilientPhoto
-                                  src={ev.image}
-                                  alt={ev.title}
-                                  category={ev.category}
-                                  compact
-                                  className="w-11 h-11 rounded-lg object-cover shrink-0 border border-slate-700/80 group-hover:border-rose-400/60"
-                                />
-                                <div className="min-w-0 flex-1">
-                                  <div className="text-[11px] font-bold text-slate-100 group-hover:text-rose-100 truncate">
+                                <div className="relative h-16 w-full overflow-hidden bg-[#121316]">
+                                  <ResilientPhoto
+                                    src={ev.image}
+                                    alt={ev.title}
+                                    category={ev.category}
+                                    compact
+                                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
+                                  />
+                                </div>
+                                <div className="p-2 min-w-0">
+                                  <div className="text-[11px] font-medium text-[#EAE4D9] truncate">
                                     {ev.title}
                                   </div>
-                                  <div className="text-[10px] text-slate-400 group-hover:text-rose-200/80 truncate mt-0.5">
-                                    {ev.subtitle}
-                                  </div>
-                                  <div className="text-[9px] font-bold uppercase tracking-widest text-rose-400 mt-1">
-                                    Present Proof ▸
+                                  <div className="text-[10px] text-[#7A756D] truncate mt-0.5">
+                                    Tap to send photo
                                   </div>
                                 </div>
                               </button>
@@ -721,728 +727,859 @@ export const PhoneDevice: React.FC = () => {
                         </div>
                       </motion.div>
                     )}
+                  </AnimatePresence>
+                </div>
+              )}
 
-                    {!isAdamTyping && adamActiveNode?.choices && (
-                      <div className="space-y-1.5">
-                        {adamActiveNode.choices.map((ch) => {
-                          const toneBadge = getChoiceToneLabel(ch.tone);
-                          return (
-                            <button
-                              key={ch.id}
-                              onClick={() => chooseChatOption(currentAdamThread.id, ch)}
-                              className={`w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-900/95 border text-xs text-slate-100 transition cursor-pointer flex items-start justify-between gap-2.5 ${getChoiceToneClasses(
-                                ch.tone
-                              )}`}
-                            >
-                              <div className="flex items-start gap-2 min-w-0">
-                                <span className="text-amber-400 font-bold mt-0.5 shrink-0">▸</span>
-                                <span className="leading-snug">{ch.label}</span>
-                              </div>
-                              {toneBadge && (
-                                <span
-                                  className={`text-[9px] font-bold tracking-wider uppercase px-1.5 py-0.5 rounded border shrink-0 mt-0.5 ${toneBadge.color}`}
-                                >
-                                  {toneBadge.text}
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
+              {/* Grounded Reply Choices — ZERO Tone/Gamer Badges */}
+              {!isAdamTyping && adamActiveNode?.choices && (
+                <div className="space-y-1.5">
+                  <div className="px-1 text-[10.5px] text-[#7A756D]">Choose a reply</div>
+                  {adamActiveNode.choices.map((ch) => (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      onClick={() => chooseChatOption(currentAdamThread.id, ch)}
+                      className="group w-full text-left px-3.5 py-2.5 rounded-xl bg-[#1C1D21] hover:bg-[#23252A] border border-white/[0.08] hover:border-[#B8935A]/45 text-[12.5px] text-[#EAE4D9] transition cursor-pointer flex items-center justify-between gap-3"
+                    >
+                      <span className="leading-snug">{ch.label}</span>
+                      <span className="w-6 h-6 rounded-full bg-[#23252A] group-hover:bg-[#2B4C7E] text-[#A39B8F] group-hover:text-[#EAE4D9] flex items-center justify-center shrink-0 transition-colors">
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
 
-                    {!isAdamTyping &&
-                      !adamActiveNode?.choices &&
-                      !adamActiveNode?.confrontation && (
-                        <div className="text-[11px] text-slate-500 text-center py-1 flex items-center justify-center gap-2">
-                          <Radio className="w-3.5 h-3.5 text-slate-600" />
-                          <span>
-                            Thread up to date — check your active lead or inspect other tools.
-                          </span>
-                        </div>
-                      )}
+              {/* Idle iOS Message Input Bar */}
+              {!isAdamTyping && !adamActiveNode?.choices && !adamActiveNode?.confrontation && (
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-[#1C1D21] border border-white/[0.06] flex items-center justify-center text-[#6E685F] shrink-0">
+                    <Paperclip className="w-3.5 h-3.5" />
                   </div>
-                </>
+                  <div className="flex-1 rounded-full bg-[#1C1D21] border border-white/[0.07] px-3.5 py-2 text-xs text-[#7A756D]">
+                    {adamMessages.length > 0 ? 'Waiting for reply…' : 'Message'}
+                  </div>
+                </div>
               )}
             </div>
           </div>
+        )}
 
-          {/* Smartphone Home Indicator */}
-          <div className="py-1.5 bg-[#05080e] border-t border-slate-900/90 flex justify-center shrink-0">
-            <div className="w-28 h-1 rounded-full bg-slate-600/45" />
-          </div>
+        {/* Home Indicator */}
+        <div className="py-2 bg-[#121316] flex justify-center shrink-0">
+          <div className="w-28 h-1 rounded-full bg-white/20" />
         </div>
       </div>
+    </div>
+  );
 
-      {/* =====================================================================
-          RIGHT DEVICE: ZOEY LEONARD'S EVIDENCE PHONE (5 COLS) — FORENSIC MODE
-         ===================================================================== */}
-      <div className="lg:col-span-5 h-full min-h-0 relative flex flex-col rounded-[32px] p-[5px] bg-gradient-to-b from-amber-500/45 via-slate-800/95 to-rose-950/60 shadow-[0_24px_65px_rgba(0,0,0,0.88),0_0_32px_rgba(245,158,11,0.08),inset_0_1px_1px_rgba(254,243,199,0.2)]">
-        {/* Side hardware button accents */}
-        <div className="hidden lg:block absolute -left-[3px] top-24 w-[3px] h-9 rounded-l bg-amber-500/40" />
-        <div className="hidden lg:block absolute -right-[3px] top-30 w-[3px] h-14 rounded-r bg-amber-500/40" />
+  // =========================================================================
+  // RENDER HELPER: ZOEY LEONARD'S RECOVERED EVIDENCE PHONE
+  // =========================================================================
+  const renderZoeyPhone = (compactWidth = false) => (
+    <div
+      className={`relative flex flex-col w-full ${
+        compactWidth ? 'max-w-[416px]' : 'max-w-[438px]'
+      } h-full max-h-[820px] min-h-0 rounded-[38px] p-[5px] bg-[#0E0F11] border border-white/10 shadow-[0_28px_72px_rgba(0,0,0,0.88)]`}
+    >
+      {/* Matte side buttons */}
+      <div className="hidden sm:block absolute -left-[3px] top-24 w-[2.5px] h-8 rounded-l bg-[#26282D]" />
+      <div className="hidden sm:block absolute -right-[3px] top-30 w-[2.5px] h-14 rounded-r bg-[#26282D]" />
 
-        {/* Inner Evidence Phone Chassis */}
-        <div className="relative flex-1 min-h-0 flex flex-col rounded-[27px] bg-[#0a0d16] border border-amber-500/20 overflow-hidden">
-          {/* Subtle Top Glass Reflection */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-28 z-20"
-            style={{
-              background:
-                'linear-gradient(166deg, rgba(254,243,199,0.075) 0%, rgba(244,63,94,0.03) 34%, rgba(255,255,255,0) 64%)',
-            }}
-          />
+      {/* Inner OLED Display */}
+      <div className="relative flex-1 min-h-0 flex flex-col rounded-[33px] bg-[#121316] overflow-hidden">
+        {/* Subtle Glass Sheen */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-24 z-20"
+          style={{
+            background:
+              'linear-gradient(168deg, rgba(255,255,255,0.035) 0%, rgba(255,255,255,0) 64%)',
+          }}
+        />
 
-          {/* Tactile Hairline Cracked-Glass Corner Overlay (pointer-events-none) */}
-          <CrackedGlassOverlay />
+        {/* Delicate Hairline Cracked-Glass Overlay */}
+        <CrackedGlassOverlay />
 
-          {/* Evidence Phone Status Bar */}
-          <div className="relative z-10 px-5 pt-2.5 pb-1.5 bg-[#06080f] flex items-center justify-between text-[11px] select-none">
-            <span className="font-mono-terminal text-[10px] font-semibold text-amber-200/80 tracking-tight">
-              DEC 23 • 23:02
-            </span>
-            {/* Camera Notch Pill */}
-            <div className="h-4 w-20 rounded-full bg-black border border-slate-800/90 flex items-center justify-between px-2 shadow-inner">
-              <span className="w-6 h-1 rounded-full bg-slate-800" />
-              <span className="w-2 h-2 rounded-full bg-slate-900 border border-slate-700/80" />
-            </div>
-            <div className="flex items-center gap-1.5 text-rose-400">
-              <span className="text-[9px] font-mono-terminal uppercase tracking-wider text-amber-400/80">
-                NO SIM
-              </span>
-              <span className="text-[10px] font-semibold tabular-nums text-rose-400">14%</span>
-              <BatteryWarning className="w-4 h-4 text-rose-400" />
-            </div>
+        {/* Status Bar (Frozen Dec 23 Backup) */}
+        <div className="relative z-10 px-6 pt-3 pb-2 bg-[#121316] flex items-center justify-between text-[11px] text-[#A39B8F] select-none shrink-0">
+          <span className="font-medium tabular-nums tracking-tight">11:02 PM</span>
+          <div className="h-[18px] w-[72px] rounded-full bg-[#07080A] border border-white/[0.06]" />
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] text-[#7A756D]">No SIM</span>
+            <span className="text-[10px] tabular-nums text-[#9B2C2C] font-medium">14%</span>
+            <BatteryLow className="w-3.5 h-3.5 text-[#9B2C2C]" />
           </div>
+        </div>
 
-          {/* Forensic Recovery Mode Header */}
-          <div className="relative z-10 px-4 py-2 bg-gradient-to-r from-[#130d12] via-[#110f19] to-[#16100d] border-y border-amber-500/25 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-[11px] font-bold text-rose-200 tracking-[0.13em] uppercase truncate">
-                Zoey Leonard • Exhibit Phone
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-rose-500/20 border border-amber-400/45 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-              <span className="text-[9px] font-mono-terminal font-bold tracking-widest text-amber-200 uppercase">
-                FORENSIC RECOVERY MODE
-              </span>
-            </div>
-          </div>
+        {/* Quiet Monochrome Exhibit Banner */}
+        <div className="relative z-10 px-4 py-1.5 bg-[#16171B] border-y border-white/[0.06] flex items-center justify-between text-[11px] shrink-0">
+          <span className="text-[#A39B8F] font-medium">Exhibit #04 · Recovered Backup</span>
+          <span className="text-[10px] text-[#7A756D]">Dec 23, 2022</span>
+        </div>
 
-          {/* 4-App Segmented Navigation Bar */}
-          <div className="relative z-10 px-3 py-2 bg-[#080b13] border-b border-slate-800/85 grid grid-cols-4 gap-1.5 shrink-0">
-            {(
-              [
-                {
-                  id: 'chats' as const,
-                  label: 'Chats',
-                  icon: MessageSquare,
-                  badge: `${zoeyThreads.length}`,
-                  activeClass:
-                    'bg-rose-500/20 border-rose-400/50 text-rose-100 shadow-[0_0_12px_rgba(244,63,94,0.18)]',
-                },
-                {
-                  id: 'gallery' as const,
-                  label: 'Gallery',
-                  icon: Images,
-                  badge: `${inspectedZoeyPhotos.length}/${ZOEY_GALLERY_PHOTOS.length}`,
-                  activeClass:
-                    'bg-sky-500/20 border-sky-400/50 text-sky-100 shadow-[0_0_12px_rgba(56,189,248,0.18)]',
-                },
-                {
-                  id: 'notes' as const,
-                  label: 'Notes',
-                  icon: StickyNote,
-                  badge: `${ZOEY_NOTES.length}`,
-                  activeClass:
-                    'bg-amber-500/20 border-amber-400/55 text-amber-100 shadow-[0_0_12px_rgba(245,158,11,0.18)]',
-                },
-                {
-                  id: 'diary' as const,
-                  label: 'Diary',
-                  icon: BookLock,
-                  badge: `${unlockedDiaryCount}/${ZOEY_DIARY_PAGES.length}`,
-                  activeClass:
-                    'bg-amber-600/25 border-amber-400/60 text-amber-100 shadow-[0_0_12px_rgba(245,158,11,0.2)]',
-                },
-              ] as const
-            ).map((tab) => {
-              const Icon = tab.icon;
-              const isActive = zoeyTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => {
-                    audioEngine.playSfx('click');
-                    setZoeyTab(tab.id);
-                    if (tab.id !== 'gallery') setSelectedGalleryPhoto(null);
-                  }}
-                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl border text-[10px] font-semibold transition cursor-pointer ${
-                    isActive
-                      ? tab.activeClass
-                      : 'bg-slate-900/70 border-slate-800/90 text-slate-400 hover:text-slate-200 hover:bg-slate-800/70'
-                  }`}
-                >
-                  <div className="flex items-center gap-1">
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{tab.label}</span>
-                  </div>
-                  <span className="text-[9px] font-mono-terminal opacity-75">{tab.badge}</span>
-                </button>
-              );
-            })}
-          </div>
+        {/* Active App Content */}
+        <div className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden">
+          <AnimatePresence mode="wait">
+            {/* =============================================================
+                APP 1: ZOEY'S RECOVERED MESSAGES
+               ============================================================= */}
+            {zoeyTab === 'chats' && (
+              <motion.div
+                key="zoey-chats"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16 }}
+                className="flex-1 flex flex-col min-h-0"
+              >
+                {/* Thread Selector Strip */}
+                <div className="px-3 py-2.5 bg-[#141518] border-b border-white/[0.06] flex items-center gap-2 overflow-x-auto shrink-0">
+                  {zoeyThreads.map((t) => {
+                    const active = currentZoeyThread?.id === t.id;
+                    const overrideInit =
+                      t.contactId === 'damon' && !flags.damon_gave_map ? 'DM' : undefined;
+                    const cleanTitle = t.title.replace(/\s*\(Recovered\)/i, '');
 
-          {/* Zoey Phone Active App Content */}
-          <div className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden">
-            <AnimatePresence mode="wait">
-              {/* ===========================================================
-                  APP 1: RECOVERED CHATS (DAMON & VALERIA)
-                 =========================================================== */}
-              {zoeyTab === 'chats' && (
-                <motion.div
-                  key="zoey-chats"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.16 }}
-                  className="flex-1 flex flex-col min-h-0"
-                >
-                  <div className="flex border-b border-slate-800/80 bg-[#080c14] px-3 py-2 gap-2 overflow-x-auto shrink-0">
-                    {zoeyThreads.map((t) => {
-                      const active = currentZoeyThread?.id === t.id;
-                      const overrideInit =
-                        t.contactId === 'damon' && !flags.damon_gave_map ? 'DM' : undefined;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => selectThread('zoey', t.id)}
+                        className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs shrink-0 border cursor-pointer transition ${
+                          active
+                            ? 'bg-[#23252A] border-[#B8935A]/45 text-[#EAE4D9] font-medium'
+                            : 'bg-[#18191D] border-white/[0.07] text-[#A39B8F] hover:text-[#EAE4D9]'
+                        }`}
+                      >
+                        <CharacterAvatar
+                          characterId={t.contactId}
+                          size="xs"
+                          overrideInitials={overrideInit}
+                        />
+                        <span>{cleanTitle}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Recovered Chat Feed */}
+                <div className="flex-1 overflow-y-auto px-3.5 py-3.5 space-y-2.5 min-h-0">
+                  {currentZoeyThread && (
+                    <div className="text-center pb-1">
+                      <span className="text-[10px] text-[#7A756D]">
+                        {getCleanSubtitle(currentZoeyThread.subtitle)}
+                      </span>
+                    </div>
+                  )}
+
+                  {currentZoeyThread &&
+                    (chatLogs[currentZoeyThread.id] || []).map((msg) => {
+                      const isZoey = msg.sender === 'zoey';
                       return (
-                        <button
-                          key={t.id}
-                          onClick={() => selectThread('zoey', t.id)}
-                          className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 border cursor-pointer transition ${
-                            active
-                              ? 'bg-rose-500/15 border-rose-400/55 text-rose-100'
-                              : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200'
-                          }`}
+                        <div
+                          key={msg.id}
+                          className={`flex flex-col ${isZoey ? 'items-end' : 'items-start'}`}
                         >
-                          <ContactAvatarSafe
-                            characterId={t.contactId}
-                            size="sm"
-                            ring={active}
-                            flags={flags}
-                            overrideInitials={overrideInit}
-                          />
-                          <div className="text-left">
-                            <div className="text-[11px] leading-tight">{t.title}</div>
-                            <div className="text-[9px] text-slate-400 font-normal">
-                              {t.subtitle}
-                            </div>
+                          <div
+                            className={`max-w-[84%] px-3.5 py-2 text-[13px] leading-[1.48] text-[#EAE4D9] ${
+                              isZoey
+                                ? 'bg-[#4A3338] rounded-[18px] rounded-br-[5px]'
+                                : 'bg-[#222428] rounded-[18px] rounded-bl-[5px]'
+                            }`}
+                          >
+                            <p>{msg.text}</p>
                           </div>
-                        </button>
+                          <span className="text-[10px] text-[#7A756D] tabular-nums mt-1 px-1">
+                            {msg.timestamp}
+                          </span>
+                        </div>
                       );
                     })}
-                  </div>
+                </div>
 
-                  <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
-                    {currentZoeyThread &&
-                      (chatLogs[currentZoeyThread.id] || []).map((msg) => {
-                        const isZoey = msg.sender === 'zoey';
-                        const senderDisplay = getCharacterDisplay(msg.sender, flags);
-                        // Avoid spoiling Max = Damon in Zoey's Dec 2022 chat before unmasking
-                        const displayName =
-                          currentZoeyThread.id === 'zoey_chat_damon' &&
-                          msg.sender === 'damon' &&
-                          !flags.damon_gave_map
-                            ? 'Damon'
-                            : senderDisplay.name;
+                <div className="px-4 py-2 bg-[#141518] border-t border-white/[0.06] text-[10.5px] text-[#7A756D] flex items-center justify-between shrink-0">
+                  <span>Local backup archive</span>
+                  <span>Read-only</span>
+                </div>
+              </motion.div>
+            )}
 
-                        return (
-                          <div
-                            key={msg.id}
-                            className={`flex flex-col ${isZoey ? 'items-end' : 'items-start'}`}
-                          >
-                            <div
-                              className={`max-w-[86%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow ${
-                                isZoey
-                                  ? 'bg-gradient-to-br from-rose-500/22 to-amber-500/12 border border-rose-500/35 text-rose-50 rounded-br-sm'
-                                  : 'bg-slate-800/85 border border-slate-700/75 text-slate-200 rounded-bl-sm'
-                              }`}
-                              style={
-                                !isZoey
-                                  ? { borderLeft: `2px solid ${senderDisplay.accentColor}99` }
-                                  : undefined
-                              }
-                            >
-                              <div
-                                className="text-[10px] font-bold uppercase tracking-wider mb-1 flex items-center gap-1.5"
-                                style={{ color: senderDisplay.accentColor }}
-                              >
-                                <span
-                                  className="w-1.5 h-1.5 rounded-full shrink-0"
-                                  style={{ backgroundColor: senderDisplay.accentColor }}
-                                />
-                                {displayName}
-                              </div>
-                              <p>{msg.text}</p>
-                              <div className="text-[10px] text-slate-400 text-right mt-1 tabular-nums">
-                                {msg.timestamp}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                  </div>
+            {/* =============================================================
+                APP 2: ZOEY'S PHOTOS + CLEAN EXIF INFO VIEWER
+               ============================================================= */}
+            {zoeyTab === 'gallery' && (
+              <motion.div
+                key="zoey-gallery"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16 }}
+                className="flex-1 flex flex-col min-h-0 overflow-hidden"
+              >
+                {selectedGalleryPhoto ? (
+                  <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
+                    {/* Photo Detail Top Bar */}
+                    <div className="px-3 py-2.5 bg-[#15161A] border-b border-white/[0.07] flex items-center justify-between shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          audioEngine.playSfx('click');
+                          setSelectedGalleryPhoto(null);
+                        }}
+                        className="inline-flex items-center gap-0.5 text-xs font-medium text-[#A39B8F] hover:text-[#EAE4D9] cursor-pointer transition"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                        <span>Photos</span>
+                      </button>
+                      <span className="text-[11px] text-[#7A756D] tabular-nums">
+                        {selectedGalleryPhoto.date}
+                      </span>
+                    </div>
 
-                  <div className="px-4 py-2 bg-[#070a12] border-t border-slate-800/80 text-[10px] font-mono-terminal text-slate-500 flex items-center justify-between shrink-0">
-                    <span>CARVED FROM DELETED SQLITE CACHE</span>
-                    <span className="text-amber-400/80">READ-ONLY</span>
-                  </div>
-                </motion.div>
-              )}
+                    {/* Clean Photographic View */}
+                    <div className="bg-[#0B0C0E]">
+                      <ResilientPhoto
+                        src={selectedGalleryPhoto.image}
+                        alt={selectedGalleryPhoto.title}
+                        fallbackLabel={selectedGalleryPhoto.title}
+                        className="w-full h-48 object-cover"
+                      />
+                    </div>
 
-              {/* ===========================================================
-                  APP 2: RECOVERED GALLERY + INLINE EXIF & GPS INSPECTOR
-                 =========================================================== */}
-              {zoeyTab === 'gallery' && (
-                <motion.div
-                  key="zoey-gallery"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.16 }}
-                  className="flex-1 flex flex-col min-h-0 overflow-hidden"
-                >
-                  {selectedGalleryPhoto ? (
-                    /* Inline EXIF & GPS Forensic Inspector */
-                    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-3.5 space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <button
-                          onClick={() => {
-                            audioEngine.playSfx('click');
-                            setSelectedGalleryPhoto(null);
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer transition"
-                        >
-                          <ChevronLeft className="w-3.5 h-3.5" />
-                          Gallery
-                        </button>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-[10px] font-mono-terminal text-emerald-300">
-                          <ScanSearch className="w-3 h-3" />
-                          EXIF INSPECTED
-                        </span>
+                    {/* Grounded iOS Photo Info Sheet */}
+                    <div className="p-4 space-y-3">
+                      <div>
+                        <h4 className="text-sm font-semibold text-[#EAE4D9]">
+                          {selectedGalleryPhoto.title}
+                        </h4>
+                        <p className="text-xs text-[#A39B8F] mt-0.5">
+                          {selectedGalleryPhoto.location}
+                        </p>
                       </div>
 
-                      {/* Forensic Photo Frame */}
-                      <div className="relative rounded-2xl overflow-hidden border border-sky-400/35 bg-slate-950 shadow-lg">
-                        <ResilientPhoto
-                          src={selectedGalleryPhoto.image}
-                          alt={selectedGalleryPhoto.title}
-                          fallbackLabel={selectedGalleryPhoto.title}
-                          className="w-full h-44 object-cover"
-                        />
-                        {/* Subtle viewfinder corner brackets */}
-                        <div className="pointer-events-none absolute top-2 left-2 w-4 h-4 border-t-2 border-l-2 border-amber-400/70" />
-                        <div className="pointer-events-none absolute top-2 right-2 w-4 h-4 border-t-2 border-r-2 border-amber-400/70" />
-                        <div className="pointer-events-none absolute bottom-2 left-2 w-4 h-4 border-b-2 border-l-2 border-amber-400/70" />
-                        <div className="pointer-events-none absolute bottom-2 right-2 w-4 h-4 border-b-2 border-r-2 border-amber-400/70" />
-                        <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-slate-950/95 via-slate-950/70 to-transparent px-3 py-2">
-                          <div className="text-xs font-bold text-slate-100">
-                            {selectedGalleryPhoto.title}
-                          </div>
-                          <div className="text-[10px] font-mono-terminal text-amber-300/90">
-                            {selectedGalleryPhoto.date} • {selectedGalleryPhoto.location}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* EXIF Metadata Specs */}
-                      <div className="grid grid-cols-1 gap-2">
-                        <div className="rounded-xl bg-slate-900/90 border border-slate-800 px-3 py-2 flex items-start gap-2.5">
-                          <Camera className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+                      <div className="rounded-xl bg-[#18191D] border border-white/[0.07] divide-y divide-white/[0.06]">
+                        <div className="px-3.5 py-2.5 flex items-center gap-2.5">
+                          <Camera className="w-3.5 h-3.5 text-[#7A756D] shrink-0" />
                           <div className="min-w-0">
-                            <div className="text-[9px] font-mono-terminal uppercase tracking-widest text-slate-500">
-                              Camera Hardware & Exposure
-                            </div>
-                            <div className="text-xs font-semibold text-slate-100 mt-0.5">
+                            <div className="text-[10px] text-[#7A756D]">Camera</div>
+                            <div className="text-xs text-[#EAE4D9] truncate">
                               {selectedGalleryPhoto.camera}
                             </div>
                           </div>
                         </div>
 
-                        <div
-                          className={`rounded-xl border px-3 py-2 flex items-start gap-2.5 ${
-                            selectedGalleryPhoto.gps.includes('BLOCKED')
-                              ? 'bg-rose-950/35 border-rose-500/40'
-                              : 'bg-slate-900/90 border-slate-800'
-                          }`}
-                        >
+                        <div className="px-3.5 py-2.5 flex items-center gap-2.5">
                           <MapPin
-                            className={`w-4 h-4 shrink-0 mt-0.5 ${
+                            className={`w-3.5 h-3.5 shrink-0 ${
                               selectedGalleryPhoto.gps.includes('BLOCKED')
-                                ? 'text-rose-400'
-                                : 'text-teal-400'
+                                ? 'text-[#9B2C2C]'
+                                : 'text-[#7A756D]'
                             }`}
                           />
                           <div className="min-w-0">
-                            <div className="text-[9px] font-mono-terminal uppercase tracking-widest text-slate-500">
-                              GPS Geotag
-                            </div>
-                            <div
-                              className={`text-xs font-mono-terminal font-semibold mt-0.5 ${
-                                selectedGalleryPhoto.gps.includes('BLOCKED')
-                                  ? 'text-rose-300'
-                                  : 'text-teal-200'
-                              }`}
-                            >
+                            <div className="text-[10px] text-[#7A756D]">GPS Coordinates</div>
+                            <div className="text-xs font-mono-terminal text-[#EAE4D9] truncate">
                               {selectedGalleryPhoto.gps}
                             </div>
                           </div>
                         </div>
 
-                        <div className="rounded-xl bg-slate-900/90 border border-slate-800 px-3 py-2">
-                          <div className="text-[9px] font-mono-terminal uppercase tracking-widest text-slate-500">
-                            EXIF Forensic Note
-                          </div>
-                          <p className="text-xs text-slate-300 leading-relaxed mt-0.5">
+                        <div className="px-3.5 py-2.5">
+                          <div className="text-[10px] text-[#7A756D]">Metadata Note</div>
+                          <p className="text-xs text-[#A39B8F] leading-relaxed mt-0.5">
                             {selectedGalleryPhoto.exifNote}
                           </p>
                         </div>
+                      </div>
 
-                        {/* Highlighted Forensic Clue */}
-                        <div className="rounded-xl bg-gradient-to-br from-amber-500/15 via-amber-500/10 to-rose-500/10 border border-amber-400/45 px-3 py-2.5 space-y-1">
-                          <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-amber-300">
-                            <Sparkles className="w-3.5 h-3.5" />
-                            Forensic Clue Highlight
-                          </div>
-                          <p className="text-xs font-medium text-amber-50 leading-relaxed">
-                            {selectedGalleryPhoto.clueHighlight}
-                          </p>
+                      {/* Detective Case Observation */}
+                      <div className="rounded-xl bg-[#1A1816] border-l-2 border-l-[#B8935A] border border-white/[0.06] px-3.5 py-2.5">
+                        <div className="text-[10px] uppercase tracking-[0.14em] text-[#B8935A] font-medium">
+                          Case Note
                         </div>
+                        <p className="text-xs text-[#EAE4D9] leading-relaxed mt-1">
+                          {selectedGalleryPhoto.clueHighlight}
+                        </p>
                       </div>
                     </div>
-                  ) : (
-                    /* 2x2 Photo Grid */
-                    <div className="flex-1 overflow-y-auto p-3.5 space-y-3 min-h-0">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <div className="text-xs font-bold text-slate-100">
-                            Recovered Camera Roll
-                          </div>
-                          <div className="text-[10px] text-slate-400">
-                            Tap any capture to inspect EXIF & GPS telemetry
-                          </div>
-                        </div>
-                        <span className="text-[10px] font-mono-terminal px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/35 text-sky-300">
-                          {inspectedZoeyPhotos.length}/{ZOEY_GALLERY_PHOTOS.length} SCANNED
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2.5">
-                        {ZOEY_GALLERY_PHOTOS.map((photo) => {
-                          const inspected = inspectedZoeyPhotos.includes(photo.id);
-                          return (
-                            <button
-                              key={photo.id}
-                              onClick={() => handleInspectZoeyPhoto(photo)}
-                              className={`group relative rounded-2xl overflow-hidden border text-left transition cursor-pointer bg-slate-950 ${
-                                inspected
-                                  ? 'border-emerald-500/45 hover:border-emerald-400/80'
-                                  : 'border-slate-700/80 hover:border-amber-400/70'
-                              }`}
-                            >
-                              <div className="relative h-28 w-full overflow-hidden">
-                                <ResilientPhoto
-                                  src={photo.image}
-                                  alt={photo.title}
-                                  fallbackLabel={photo.title}
-                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                />
-                                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent" />
-                                <div className="absolute top-1.5 right-1.5">
-                                  {inspected ? (
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-950/90 border border-emerald-400/60 text-[9px] font-bold text-emerald-300">
-                                      <CheckCircle2 className="w-2.5 h-2.5" />
-                                      EXIF
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-950/85 border border-amber-400/50 text-[9px] font-bold text-amber-300">
-                                      <Eye className="w-2.5 h-2.5" />
-                                      SCAN
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div className="p-2 bg-[#0c111c]">
-                                <div className="text-[11px] font-semibold text-slate-100 truncate group-hover:text-amber-200 transition">
-                                  {photo.title}
-                                </div>
-                                <div className="text-[9px] font-mono-terminal text-slate-400 truncate mt-0.5">
-                                  {photo.date}
-                                </div>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </motion.div>
-              )}
-
-              {/* ===========================================================
-                  APP 3: NOTES (DARK YELLOW-ACCENTED PHONE NOTE CARDS)
-                 =========================================================== */}
-              {zoeyTab === 'notes' && (
-                <motion.div
-                  key="zoey-notes"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.16 }}
-                  className="flex-1 overflow-y-auto p-3.5 space-y-3 min-h-0"
-                >
-                  <div className="flex items-center justify-between px-0.5">
-                    <div>
-                      <div className="text-xs font-bold text-amber-200">Notes — iCloud Local</div>
-                      <div className="text-[10px] text-slate-400">
-                        Recovered drafts & reminders from Dec 23
-                      </div>
-                    </div>
-                    <span className="text-[10px] font-mono-terminal text-amber-400/90 bg-amber-500/15 border border-amber-500/35 px-2 py-0.5 rounded-md">
-                      {ZOEY_NOTES.length} NOTES
-                    </span>
                   </div>
+                ) : (
+                  <div className="flex-1 overflow-y-auto p-3.5 space-y-3 min-h-0">
+                    <div className="flex items-baseline justify-between px-0.5">
+                      <div>
+                        <h3 className="text-lg font-semibold text-[#EAE4D9] tracking-tight">
+                          Photos
+                        </h3>
+                        <p className="text-[11px] text-[#7A756D]">
+                          Tap a photo to inspect location & EXIF details
+                        </p>
+                      </div>
+                      <span className="text-[11px] text-[#A39B8F] tabular-nums">
+                        {inspectedZoeyPhotos.length}/{ZOEY_GALLERY_PHOTOS.length}
+                      </span>
+                    </div>
 
-                  {ZOEY_NOTES.map((note) => (
-                    <div
-                      key={note.id}
-                      className={`rounded-2xl overflow-hidden border transition ${
-                        note.pinned
-                          ? 'bg-gradient-to-b from-[#1f1a0f] to-[#14120c] border-amber-400/45 shadow-[0_8px_24px_rgba(245,158,11,0.08)]'
-                          : 'bg-gradient-to-b from-[#181611] to-[#101116] border-amber-500/25'
-                      }`}
-                    >
-                      {/* Warm yellow-gold top rule */}
-                      <div
-                        className={`h-1 w-full ${
-                          note.pinned
-                            ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500'
-                            : 'bg-gradient-to-r from-amber-500/60 to-amber-700/20'
-                        }`}
-                      />
-                      <div className="p-3.5 space-y-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <h4 className="text-xs font-bold text-amber-100 leading-snug">
-                              {note.title}
-                            </h4>
-                            <div className="text-[10px] font-mono-terminal text-amber-400/75 mt-0.5">
-                              {note.date}
+                    <div className="grid grid-cols-2 gap-2">
+                      {ZOEY_GALLERY_PHOTOS.map((photo) => {
+                        const inspected = inspectedZoeyPhotos.includes(photo.id);
+                        return (
+                          <button
+                            key={photo.id}
+                            type="button"
+                            onClick={() => handleInspectZoeyPhoto(photo)}
+                            className="group relative rounded-xl overflow-hidden bg-[#18191D] border border-white/[0.08] hover:border-white/20 text-left transition cursor-pointer"
+                          >
+                            <div className="relative h-32 w-full overflow-hidden">
+                              <ResilientPhoto
+                                src={photo.image}
+                                alt={photo.title}
+                                fallbackLabel={photo.title}
+                                className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                              />
+                              <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#0B0C0E]/90 to-transparent" />
+                              {inspected && (
+                                <span
+                                  className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#121316]/85 border border-white/15 flex items-center justify-center text-[#EAE4D9]"
+                                  title="Inspected"
+                                >
+                                  <Check className="w-3 h-3" />
+                                </span>
+                              )}
                             </div>
+                            <div className="px-2.5 py-2">
+                              <div className="text-[11px] font-medium text-[#EAE4D9] truncate">
+                                {photo.title.replace(/^IMG_\d+\s*[—-]\s*/, '')}
+                              </div>
+                              <div className="text-[10px] text-[#7A756D] truncate mt-0.5">
+                                {photo.date}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+
+            {/* =============================================================
+                APP 3: ZOEY'S NOTES (AUTHENTIC DARK-MODE NOTES APP)
+               ============================================================= */}
+            {zoeyTab === 'notes' && (
+              <motion.div
+                key="zoey-notes"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16 }}
+                className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0"
+              >
+                <div className="flex items-baseline justify-between px-0.5">
+                  <h3 className="text-lg font-semibold text-[#EAE4D9] tracking-tight">Notes</h3>
+                  <span className="text-[11px] text-[#7A756D]">{ZOEY_NOTES.length} saved</span>
+                </div>
+
+                {ZOEY_NOTES.map((note) => (
+                  <article
+                    key={note.id}
+                    className="rounded-xl bg-[#191816] border border-white/[0.08] p-3.5 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h4 className="text-[13px] font-semibold text-[#EAE4D9] leading-snug">
+                          {note.title}
+                        </h4>
+                        <div className="text-[10.5px] text-[#7A756D] mt-0.5">{note.date}</div>
+                      </div>
+                      {note.pinned && (
+                        <Pin
+                          className="w-3.5 h-3.5 text-[#B8935A] shrink-0 mt-0.5"
+                          aria-label="Pinned note"
+                        />
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+                      {note.body.map((line, i) => (
+                        <p key={i} className="text-xs text-[#D5CEC2] leading-relaxed">
+                          {line}
+                        </p>
+                      ))}
+                    </div>
+                  </article>
+                ))}
+              </motion.div>
+            )}
+
+            {/* =============================================================
+                APP 4: ZOEY'S DIARY (AGED PAPER ENTRIES + IPHONE PASSCODE LOCK)
+               ============================================================= */}
+            {zoeyTab === 'diary' && (
+              <motion.div
+                key="zoey-diary"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16 }}
+                className="flex-1 overflow-y-auto p-4 space-y-3.5 min-h-0"
+              >
+                <div className="flex items-baseline justify-between px-0.5">
+                  <div>
+                    <h3 className="font-serif-noir text-lg font-semibold text-[#EAE4D9] tracking-tight">
+                      Private Diary
+                    </h3>
+                    <p className="text-[11px] text-[#7A756D]">
+                      Protected entries · {unlockedDiaryCount} of {ZOEY_DIARY_PAGES.length} unlocked
+                    </p>
+                  </div>
+                </div>
+
+                {ZOEY_DIARY_PAGES.map((page) => {
+                  const unlocked = Boolean(page.unlockFlag && flags[page.unlockFlag]);
+                  const hintVisible = Boolean(diaryHintsOpen[page.id]);
+                  const currentInput = (diaryInputs[page.id] || '').trim();
+                  const expectedLen = page.answer.length;
+                  const isShaking = diaryShakeId === page.id;
+
+                  if (unlocked) {
+                    return (
+                      <motion.article
+                        key={page.id}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        className="paper-surface rounded-xl p-4 space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2 border-b border-[#524940]/20 pb-2">
+                          <div>
+                            <div className="text-[10px] font-typewriter uppercase tracking-[0.14em] text-[#524940]">
+                              Page {page.pageNumber} · {page.date}
+                            </div>
+                            <h4 className="font-serif-noir text-sm font-bold text-[#1F1B18] mt-0.5">
+                              {page.title}
+                            </h4>
                           </div>
-                          {note.pinned && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/50 text-[9px] font-bold uppercase tracking-wider text-amber-300 shrink-0">
-                              <Pin className="w-2.5 h-2.5 fill-amber-300/40" />
-                              Pinned
-                            </span>
-                          )}
+                          <Check className="w-4 h-4 text-[#524940] shrink-0 mt-0.5" />
                         </div>
 
-                        <div className="space-y-1.5 border-t border-amber-500/15 pt-2">
-                          {note.body.map((line, i) => (
-                            <p
-                              key={i}
-                              className="text-xs text-amber-50/85 leading-relaxed"
-                            >
-                              {line}
+                        <div className="space-y-2.5 font-serif-noir text-[12.5px] text-[#1F1B18]/90 leading-[1.68]">
+                          {page.content.map((p, idx) => (
+                            <p key={idx} className={idx === 0 ? 'italic' : ''}>
+                              {p}
                             </p>
                           ))}
                         </div>
-                      </div>
-                    </div>
-                  ))}
-                </motion.div>
-              )}
+                      </motion.article>
+                    );
+                  }
 
-              {/* ===========================================================
-                  APP 4: LOCKED DIARY (PAGES 11 & 12 — SERIF JOURNAL PAPER)
-                 =========================================================== */}
-              {zoeyTab === 'diary' && (
-                <motion.div
-                  key="zoey-diary"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.16 }}
-                  className="flex-1 overflow-y-auto p-3.5 space-y-3.5 min-h-0"
-                >
-                  {/* Diary Progress Header */}
-                  <div className="rounded-xl bg-[#131110] border border-amber-500/25 px-3.5 py-2.5 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="font-serif-noir text-xs font-bold text-amber-100">
-                        Zoey’s Private Journal
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        Encrypted Pages 11 & 12 • Keyword Lock
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`text-[11px] font-mono-terminal font-bold px-2.5 py-1 rounded-lg border ${
-                          unlockedDiaryCount === ZOEY_DIARY_PAGES.length
-                            ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300'
-                            : 'bg-amber-500/15 border-amber-400/40 text-amber-300'
-                        }`}
-                      >
-                        {unlockedDiaryCount}/{ZOEY_DIARY_PAGES.length} Unlocked
-                      </span>
-                    </div>
-                  </div>
-
-                  {ZOEY_DIARY_PAGES.map((page) => {
-                    const unlocked = Boolean(page.unlockFlag && flags[page.unlockFlag]);
-                    const hintVisible = Boolean(diaryHintsOpen[page.id]);
-
-                    return (
-                      <div
-                        key={page.id}
-                        className="relative rounded-2xl overflow-hidden border border-amber-500/30 shadow-lg"
-                        style={{
-                          backgroundColor: '#161310',
-                          backgroundImage:
-                            'repeating-linear-gradient(180deg, rgba(245,158,11,0.03) 0px, rgba(245,158,11,0.03) 1px, transparent 1px, transparent 24px)',
-                        }}
-                      >
-                        {/* Antique book spine left edge */}
-                        <div className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-amber-500/70 via-amber-700/50 to-rose-900/60" />
-
-                        <div className="pl-5 pr-4 py-4 space-y-2.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <div className="text-[10px] font-mono-terminal uppercase tracking-[0.16em] text-amber-400/90">
-                                Page {page.pageNumber} • {page.date}
-                              </div>
-                              <h4 className="font-serif-noir text-sm font-bold text-amber-50 mt-0.5">
-                                {page.title}
-                              </h4>
-                            </div>
-                            {unlocked ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-[10px] font-semibold text-emerald-300 shrink-0">
-                                <Unlock className="w-3 h-3" />
-                                Unlocked
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-semibold text-amber-300 shrink-0">
-                                <Lock className="w-3 h-3" />
-                                Locked
-                              </span>
-                            )}
+                  return (
+                    <div
+                      key={page.id}
+                      className="rounded-2xl bg-[#16171B] border border-white/[0.08] p-4 space-y-3.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-[10px] font-mono-terminal uppercase tracking-[0.14em] text-[#7A756D]">
+                            Page {page.pageNumber} · {page.date}
                           </div>
-
-                          {unlocked ? (
-                            <motion.div
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              className="space-y-2.5 font-serif-noir text-[12.5px] text-amber-50/90 leading-[1.7] border-t border-amber-500/20 pt-3"
-                            >
-                              {page.content.map((p, idx) => (
-                                <p key={idx} className={idx === 0 ? 'italic text-amber-100' : ''}>
-                                  {p}
-                                </p>
-                              ))}
-                              <div className="flex items-center gap-1.5 text-[11px] text-emerald-300 font-sans pt-1.5 border-t border-amber-500/15">
-                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                                Logged in Detective Archive
-                              </div>
-                            </motion.div>
-                          ) : (
-                            <div className="space-y-2.5 border-t border-amber-500/20 pt-3">
-                              <p className="font-serif-noir text-xs text-amber-100/85 italic leading-relaxed">
-                                {page.riddle}
-                              </p>
-
-                              <div className="flex gap-2">
-                                <input
-                                  type="text"
-                                  value={diaryInputs[page.id] || ''}
-                                  onChange={(e) =>
-                                    setDiaryInputs((d) => ({ ...d, [page.id]: e.target.value }))
-                                  }
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                      handleUnlockDiary(page.id, page.answer, page.unlockFlag);
-                                    }
-                                  }}
-                                  placeholder="Enter keyword..."
-                                  className="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-[#0b0a09] border border-amber-500/30 text-xs text-amber-50 font-mono-terminal uppercase tracking-widest placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
-                                />
-                                <button
-                                  onClick={() =>
-                                    handleUnlockDiary(page.id, page.answer, page.unlockFlag)
-                                  }
-                                  className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer transition shrink-0"
-                                >
-                                  Unlock
-                                </button>
-                              </div>
-
-                              {/* Optional subtle hint toggle */}
-                              <div className="flex items-center justify-between gap-2 pt-0.5">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    audioEngine.playSfx('click');
-                                    setDiaryHintsOpen((h) => ({
-                                      ...h,
-                                      [page.id]: !h[page.id],
-                                    }));
-                                  }}
-                                  className="inline-flex items-center gap-1 text-[11px] text-amber-300/80 hover:text-amber-200 transition cursor-pointer"
-                                >
-                                  <HelpCircle className="w-3.5 h-3.5" />
-                                  <span>{hintVisible ? 'Hide hint' : 'Need a hint?'}</span>
-                                </button>
-                              </div>
-
-                              <AnimatePresence>
-                                {hintVisible && (
-                                  <motion.div
-                                    initial={{ opacity: 0, height: 0 }}
-                                    animate={{ opacity: 1, height: 'auto' }}
-                                    exit={{ opacity: 0, height: 0 }}
-                                    className="overflow-hidden"
-                                  >
-                                    <div className="rounded-lg bg-amber-500/10 border border-amber-400/30 px-3 py-2 text-[11px] text-amber-200/95 leading-relaxed">
-                                      <span className="font-bold text-amber-300 mr-1">Hint:</span>
-                                      {page.hint}
-                                    </div>
-                                  </motion.div>
-                                )}
-                              </AnimatePresence>
-
-                              {diaryErrors[page.id] && (
-                                <p className="text-[11px] text-rose-400 flex items-center gap-1.5">
-                                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                                  <span>{diaryErrors[page.id]}</span>
-                                </p>
-                              )}
-                            </div>
-                          )}
+                          <h4 className="font-serif-noir text-sm font-semibold text-[#EAE4D9] mt-0.5">
+                            {page.title}
+                          </h4>
+                        </div>
+                        <div className="w-7 h-7 rounded-full bg-[#222428] border border-white/10 flex items-center justify-center text-[#A39B8F] shrink-0">
+                          <Lock className="w-3.5 h-3.5" />
                         </div>
                       </div>
-                    );
-                  })}
-                </motion.div>
+
+                      {/* iPhone Passcode Dots synced to keyword length */}
+                      <motion.div
+                        animate={isShaking ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }}
+                        transition={{ duration: 0.35 }}
+                        className="flex flex-col items-center py-2 space-y-2.5"
+                      >
+                        <span className="text-[11px] text-[#A39B8F]">
+                          Enter {expectedLen}-letter passcode
+                        </span>
+                        <div className="flex items-center gap-3">
+                          {Array.from({ length: expectedLen }).map((_, i) => {
+                            const filled = i < currentInput.length;
+                            return (
+                              <span
+                                key={i}
+                                className={`w-3 h-3 rounded-full border transition-all duration-150 ${
+                                  filled
+                                    ? 'bg-[#EAE4D9] border-[#EAE4D9]'
+                                    : 'bg-transparent border-white/30'
+                                }`}
+                              />
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+
+                      {/* Clue Prompt */}
+                      <p className="font-serif-noir text-xs italic text-[#A39B8F] leading-relaxed text-center px-1">
+                        {page.riddle}
+                      </p>
+
+                      {/* Clean Passcode Input + Unlock */}
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          maxLength={expectedLen + 4}
+                          value={diaryInputs[page.id] || ''}
+                          onChange={(e) =>
+                            setDiaryInputs((d) => ({ ...d, [page.id]: e.target.value }))
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              handleUnlockDiary(page.id, page.answer, page.unlockFlag);
+                            }
+                          }}
+                          placeholder={`${expectedLen}-letter word…`}
+                          className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#121316] border border-white/10 text-xs text-[#EAE4D9] font-mono-terminal uppercase tracking-[0.22em] text-center placeholder:normal-case placeholder:tracking-normal placeholder:text-[#6E685F] focus:outline-none focus:border-[#B8935A]/60"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleUnlockDiary(page.id, page.answer, page.unlockFlag)}
+                          className="px-4 py-2 rounded-xl bg-[#23252A] hover:bg-[#2C2F36] border border-white/10 text-xs font-medium text-[#EAE4D9] cursor-pointer transition shrink-0"
+                        >
+                          Unlock
+                        </button>
+                      </div>
+
+                      {diaryErrors[page.id] && (
+                        <p className="text-[11px] text-[#EAE4D9] bg-[#9B2C2C]/15 border border-[#9B2C2C]/40 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+                          <AlertCircle className="w-3.5 h-3.5 text-[#9B2C2C] shrink-0" />
+                          <span>{diaryErrors[page.id]}</span>
+                        </p>
+                      )}
+
+                      <div className="flex items-center justify-center">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            audioEngine.playSfx('click');
+                            setDiaryHintsOpen((h) => ({ ...h, [page.id]: !h[page.id] }));
+                          }}
+                          className="inline-flex items-center gap-1 text-[11px] text-[#7A756D] hover:text-[#A39B8F] transition cursor-pointer"
+                        >
+                          <HelpCircle className="w-3 h-3" />
+                          <span>{hintVisible ? 'Hide hint' : 'Need a hint?'}</span>
+                        </button>
+                      </div>
+
+                      <AnimatePresence>
+                        {hintVisible && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className="overflow-hidden"
+                          >
+                            <div className="rounded-xl bg-[#1C1D21] border border-white/[0.07] px-3 py-2 text-[11px] text-[#A39B8F] leading-relaxed">
+                              <span className="text-[#B8935A] font-medium mr-1">Hint:</span>
+                              {page.hint}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  );
+                })}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Authentic Smartphone Bottom Tab Bar */}
+        <nav
+          aria-label="Zoey's phone apps"
+          className="relative z-10 px-2 pt-2 pb-1 bg-[#141518]/95 border-t border-white/[0.08] grid grid-cols-4 shrink-0"
+        >
+          {(
+            [
+              { id: 'chats' as const, label: 'Messages', icon: MessageCircle, badgeDot: false },
+              {
+                id: 'gallery' as const,
+                label: 'Photos',
+                icon: ImageIcon,
+                badgeDot: uninspectedPhotoCount > 0,
+              },
+              { id: 'notes' as const, label: 'Notes', icon: StickyNote, badgeDot: false },
+              {
+                id: 'diary' as const,
+                label: 'Diary',
+                icon: BookOpen,
+                badgeDot: unlockedDiaryCount < ZOEY_DIARY_PAGES.length,
+              },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = zoeyTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  audioEngine.playSfx('click');
+                  setZoeyTab(tab.id);
+                  if (tab.id !== 'gallery') setSelectedGalleryPhoto(null);
+                }}
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-1 transition cursor-pointer ${
+                  active ? 'text-[#EAE4D9]' : 'text-[#7A756D] hover:text-[#A39B8F]'
+                }`}
+              >
+                <div className="relative">
+                  <Icon className={`w-[18px] h-[18px] ${active ? 'text-[#B8935A]' : ''}`} />
+                  {tab.badgeDot && (
+                    <span className="absolute -top-0.5 -right-1.5 w-1.5 h-1.5 rounded-full bg-[#9B2C2C]" />
+                  )}
+                </div>
+                <span className="text-[10px] font-medium">{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Home Indicator */}
+        <div className="relative z-10 pb-2 pt-1 bg-[#141518]/95 flex justify-center shrink-0">
+          <div className="w-28 h-1 rounded-full bg-white/20" />
+        </div>
+      </div>
+    </div>
+  );
+
+  // =========================================================================
+  // MAIN LAYOUT: FOCUSED SINGLE-PHONE (DEFAULT) OR SIDE-BY-SIDE COMPARE
+  // =========================================================================
+  if (phoneCompareMode) {
+    return (
+      <div className="w-full h-full relative desk-wood-bg overflow-hidden flex flex-col">
+        <div className="absolute inset-0 bg-[#0B0C0E]/72 backdrop-blur-[2px] pointer-events-none" />
+
+        {/* Quiet Compare Header Strip */}
+        <div className="relative z-10 px-5 pt-2.5 pb-1 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2 text-xs text-[#A39B8F]">
+            <Columns2 className="w-3.5 h-3.5 text-[#B8935A]" />
+            <span>Side-by-Side Comparison · Adam’s Phone &amp; Zoey’s Recovered Phone</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.playSfx('click');
+              togglePhoneCompareMode(false);
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#1C1D21] hover:bg-[#23252A] border border-white/10 text-xs text-[#EAE4D9] transition cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5 text-[#A39B8F]" />
+            <span>Single Phone View</span>
+          </button>
+        </div>
+
+        {/* Two Realistic Smartphones Side-by-Side */}
+        <div className="relative z-10 flex-1 min-h-0 flex items-center justify-center gap-5 lg:gap-8 px-4 py-3 overflow-x-auto">
+          {renderAdamPhone(true)}
+          {renderZoeyPhone(true)}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full h-full relative desk-wood-bg overflow-hidden flex flex-col">
+      {/* Softly darkened desk backdrop */}
+      <div className="absolute inset-0 bg-[#0B0C0E]/74 backdrop-blur-[2px] pointer-events-none" />
+
+      {/* Compact Narrow-Screen Phone Switcher */}
+      <div className="relative z-10 md:hidden px-4 pt-2.5 pb-1 flex items-center justify-center gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => setActiveView('adam_phone')}
+          className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer flex items-center gap-1.5 ${
+            heldPhone === 'adam'
+              ? 'bg-[#23252A] border-[#B8935A]/45 text-[#EAE4D9]'
+              : 'bg-[#141518] border-white/10 text-[#A39B8F]'
+          }`}
+        >
+          <span>Adam’s Phone</span>
+          {adamUnreadCount > 0 && (
+            <span className="w-1.5 h-1.5 rounded-full bg-[#9B2C2C]" />
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveView('zoey_phone')}
+          className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer flex items-center gap-1.5 ${
+            heldPhone === 'zoey'
+              ? 'bg-[#23252A] border-[#B8935A]/45 text-[#EAE4D9]'
+              : 'bg-[#141518] border-white/10 text-[#A39B8F]'
+          }`}
+        >
+          <span>Zoey’s Phone</span>
+        </button>
+      </div>
+
+      {/* Centered Focused Smartphone + Calm Detective Side Tray */}
+      <div className="relative z-10 flex-1 min-h-0 w-full max-w-[920px] mx-auto flex items-center justify-center gap-7 lg:gap-10 px-4 py-3 lg:py-4">
+        {/* Held Smartphone */}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={heldPhone}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+            className="h-full max-h-[820px] w-full max-w-[438px] flex items-center justify-center"
+          >
+            {heldPhone === 'adam' ? renderAdamPhone(false) : renderZoeyPhone(false)}
+          </motion.div>
+        </AnimatePresence>
+
+        {/* Grounded Detective Side Tray */}
+        <aside className="hidden md:flex flex-col w-[275px] lg:w-[295px] shrink-0 gap-4">
+          {/* Quick Device Switcher */}
+          <div className="matte-panel rounded-2xl p-3.5 space-y-2">
+            <div className="px-1 text-[10px] font-medium uppercase tracking-[0.2em] text-[#7A756D]">
+              Devices on Desk
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setActiveView('adam_phone')}
+              className={`w-full text-left px-3 py-2.5 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2.5 ${
+                heldPhone === 'adam'
+                  ? 'bg-[#1E2025] border-[#B8935A]/45 text-[#EAE4D9]'
+                  : 'bg-[#141518] border-white/[0.07] text-[#A39B8F] hover:bg-[#1B1C20] hover:text-[#EAE4D9]'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Smartphone className="w-4 h-4 text-[#B8935A] shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-medium truncate">Adam’s Phone</div>
+                  <div className="text-[10.5px] text-[#7A756D] truncate">
+                    {adamUnreadCount > 0
+                      ? `${adamUnreadCount} unread ${adamUnreadCount === 1 ? 'thread' : 'threads'}`
+                      : `${adamThreads.length} active threads`}
+                  </div>
+                </div>
+              </div>
+              {adamUnreadCount > 0 && (
+                <span className="w-2 h-2 rounded-full bg-[#9B2C2C] shrink-0" />
               )}
-            </AnimatePresence>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveView('zoey_phone')}
+              className={`w-full text-left px-3 py-2.5 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2.5 ${
+                heldPhone === 'zoey'
+                  ? 'bg-[#1E2025] border-[#B8935A]/45 text-[#EAE4D9]'
+                  : 'bg-[#141518] border-white/[0.07] text-[#A39B8F] hover:bg-[#1B1C20] hover:text-[#EAE4D9]'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Smartphone className="w-4 h-4 text-[#A39B8F] shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-medium truncate">Zoey’s Recovered Phone</div>
+                  <div className="text-[10.5px] text-[#7A756D] truncate">
+                    Exhibit #04 · {unlockedDiaryCount}/{ZOEY_DIARY_PAGES.length} diary ·{' '}
+                    {inspectedZoeyPhotos.length}/{ZOEY_GALLERY_PHOTOS.length} photos
+                  </div>
+                </div>
+              </div>
+              {(uninspectedPhotoCount > 0 || unlockedDiaryCount < ZOEY_DIARY_PAGES.length) && (
+                <span className="w-2 h-2 rounded-full bg-[#9B2C2C]/80 shrink-0" />
+              )}
+            </button>
+
+            <div className="pt-1 border-t border-white/[0.06]">
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playSfx('click');
+                  togglePhoneCompareMode(true);
+                }}
+                className="w-full px-3 py-2 rounded-xl bg-[#18191D] hover:bg-[#222428] border border-white/[0.08] text-xs text-[#A39B8F] hover:text-[#EAE4D9] transition cursor-pointer flex items-center justify-center gap-2"
+              >
+                <Columns2 className="w-3.5 h-3.5" />
+                <span>Compare Side-by-Side</span>
+              </button>
+            </div>
           </div>
 
-          {/* Smartphone Home Indicator */}
-          <div className="relative z-10 py-1.5 bg-[#06080f] border-t border-slate-900/90 flex justify-center shrink-0">
-            <div className="w-24 h-1 rounded-full bg-amber-500/35" />
-          </div>
-        </div>
+          {/* Contextual Contact Card / Grounded Margin Note */}
+          {heldPhone === 'adam' && currentAdamThread && currentAdamContactDisplay && (
+            <div className="matte-panel rounded-2xl p-4 space-y-3">
+              <div className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#7A756D]">
+                Contact Note
+              </div>
+              <div className="flex items-center gap-3">
+                <CharacterAvatar
+                  characterId={currentAdamThread.contactId}
+                  size="md"
+                />
+                <div className="min-w-0">
+                  <div className="font-serif-noir text-sm font-semibold text-[#EAE4D9] truncate">
+                    {currentAdamHeader.title}
+                  </div>
+                  <div className="text-[11px] text-[#A39B8F] truncate">
+                    {currentAdamProfile?.role ?? 'Contact'}
+                  </div>
+                  {currentAdamProfile?.phone && (
+                    <div className="text-[10px] font-mono-terminal text-[#7A756D] mt-0.5">
+                      {currentAdamProfile.phone}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <p className="text-xs text-[#A39B8F] leading-relaxed line-clamp-4">
+                {currentAdamContactDisplay.bio}
+              </p>
+              <button
+                type="button"
+                onClick={() => openDossier(currentAdamThread.contactId)}
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#B8935A] hover:text-[#EAE4D9] transition cursor-pointer"
+              >
+                <span>Open Case Dossier</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {heldPhone === 'zoey' && (
+            <div className="matte-panel rounded-2xl p-4 space-y-2.5">
+              <div className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#7A756D]">
+                Evidence Log · Exhibit #04
+              </div>
+              <h4 className="font-serif-noir text-sm font-semibold text-[#EAE4D9]">
+                Zoey Leonard’s Handset
+              </h4>
+              <p className="text-xs text-[#A39B8F] leading-relaxed">
+                Recovered with a cracked corner display and no active SIM card. Local messages,
+                camera roll metadata, notes, and two locked journal pages remain readable from the
+                December 23 backup.
+              </p>
+              <div className="pt-2 border-t border-white/[0.06] grid grid-cols-2 gap-2 text-[11px]">
+                <div>
+                  <div className="text-[#7A756D]">Photos Reviewed</div>
+                  <div className="text-[#EAE4D9] font-medium tabular-nums mt-0.5">
+                    {inspectedZoeyPhotos.length} / {ZOEY_GALLERY_PHOTOS.length}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[#7A756D]">Diary Unlocked</div>
+                  <div className="text-[#EAE4D9] font-medium tabular-nums mt-0.5">
+                    {unlockedDiaryCount} / {ZOEY_DIARY_PAGES.length}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );

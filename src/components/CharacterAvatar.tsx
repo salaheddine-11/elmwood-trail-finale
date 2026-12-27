@@ -5,11 +5,28 @@ import { AVAILABLE_ASSET_SET } from '../generated/assetManifest';
 
 interface Props {
   characterId: string;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
   ring?: boolean;
+  overrideInitials?: string;
+  className?: string;
 }
 
-export const CharacterAvatar: React.FC<Props> = ({ characterId, size = 'md', ring = false }) => {
+const SIZE_CLASSES: Record<NonNullable<Props['size']>, string> = {
+  xs: 'w-7 h-7 text-[10px]',
+  sm: 'w-8 h-8 text-xs',
+  md: 'w-10 h-10 text-sm',
+  lg: 'w-14 h-14 text-base',
+  xl: 'w-20 h-20 text-xl',
+  '2xl': 'w-24 h-24 text-2xl',
+};
+
+export const CharacterAvatar: React.FC<Props> = ({
+  characterId,
+  size = 'md',
+  ring = false,
+  overrideInitials,
+  className = '',
+}) => {
   const [imgFailed, setImgFailed] = useState(false);
   const flags = useGameStore((s) => s.flags);
 
@@ -26,47 +43,25 @@ export const CharacterAvatar: React.FC<Props> = ({ characterId, size = 'md', rin
       AVAILABLE_ASSET_SET.has(char.portraitFile)
   );
 
-  const dims =
-    size === 'sm'
-      ? 'w-8 h-8 text-xs'
-      : size === 'xl'
-      ? 'w-20 h-20 text-2xl'
-      : size === 'lg'
-      ? 'w-14 h-14 text-lg'
-      : 'w-10 h-10 text-sm';
+  const dims = SIZE_CLASSES[size];
+  const borderClass = ring ? 'border-[#B8935A]/60' : 'border-white/15';
 
   return (
     <div
-      className={`${dims} relative rounded-full overflow-hidden shrink-0 flex items-center justify-center font-semibold tracking-wide select-none`}
-      style={{
-        background: display.hidePortrait
-          ? `radial-gradient(circle at 30% 25%, ${display.accentColor}38, #090e18 82%)`
-          : `radial-gradient(circle at 30% 25%, ${display.accentColor}44, #0f172a 85%)`,
-        border: `1.5px solid ${ring ? display.accentColor : `${display.accentColor}66`}`,
-        boxShadow: ring ? `0 0 14px ${display.accentColor}55` : undefined,
-      }}
+      className={`${dims} relative rounded-full overflow-hidden shrink-0 flex items-center justify-center font-medium tracking-wide select-none bg-[#1B1D22] border ${borderClass} ${className}`}
     >
       {hasPortrait && !imgFailed && char ? (
         <img
           src={char.portraitFile}
           alt={display.name}
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-cover object-top"
         />
       ) : (
-        <>
-          {display.hidePortrait && (
-            <div className="absolute inset-0 crt-scanlines opacity-40 pointer-events-none" />
-          )}
-          <span
-            style={{ color: '#f8fafc' }}
-            className="relative z-10 font-serif-noir drop-shadow tracking-wider"
-          >
-            {display.initials}
-          </span>
-        </>
+        <span className="text-[#EAE4D9]/85 font-serif-noir tracking-wider">
+          {overrideInitials ?? display.initials}
+        </span>
       )}
     </div>
   );
 };
-

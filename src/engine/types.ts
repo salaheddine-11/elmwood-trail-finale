@@ -1,12 +1,24 @@
 export type GameScreen = 'menu' | 'playing' | 'ending';
 
-export type WorkspaceTab =
-  | 'workstation'
+export type ActiveView =
+  | 'prologue'
+  | 'desk_hub'
+  | 'adam_phone'
+  | 'zoey_phone'
   | 'scene'
-  | 'desk'
+  | 'evidence'
   | 'board'
   | 'browser'
   | 'audio';
+
+export type PrologueChoice = 'trust_lily' | 'cautious_lily';
+
+/**
+ * Legacy-compatible view target union so existing data files (storyActs.ts, chatsData.ts)
+ * and new ActiveView callers both typecheck cleanly. Legacy keys ('workstation', 'phones', 'desk')
+ * are normalized automatically by store.setActiveView().
+ */
+export type WorkspaceTab = ActiveView | 'workstation' | 'phones' | 'desk';
 
 export type TypingSpeed = 'realistic' | 'fast' | 'instant';
 
@@ -248,6 +260,7 @@ export interface ZoeyNoteItem {
 }
 
 export interface SaveSlotPayload {
+  saveVersion?: number;
   slotId: string;
   savedAt: string;
   act: number;
@@ -257,6 +270,9 @@ export interface SaveSlotPayload {
 }
 
 export interface SerializedGameState {
+  saveVersion?: number;
+  prologueCompleted?: boolean;
+  phoneCompareMode?: boolean;
   currentAct: number;
   flags: Record<string, boolean | string | number>;
   trust: Record<string, number>;

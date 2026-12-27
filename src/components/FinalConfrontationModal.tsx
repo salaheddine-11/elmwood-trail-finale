@@ -12,7 +12,7 @@ import {
   Circle,
   BookOpen,
   Radio,
-  Sparkles,
+  Flashlight,
   HeartHandshake,
 } from 'lucide-react';
 import { useGameStore } from '../engine/store';
@@ -60,7 +60,7 @@ export const FinalConfrontationModal: React.FC = () => {
     } else {
       audioEngine.playSfx('alert');
       setCodeError(
-        'OVERRIDE REJECTED — Clue: October 12 (the date Victoria Cooper drowned — also hidden in Amanda’s voicemail & the Treehouse Magazine UV mark).'
+        'Override rejected — Clue: October 12 (the date Victoria Cooper drowned, also hidden in Amanda’s voicemail and the Treehouse Magazine UV mark).'
       );
     }
   }, []);
@@ -120,99 +120,107 @@ export const FinalConfrontationModal: React.FC = () => {
   const foundAudioClues = solvedAudioClues.length;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/88 backdrop-blur-md flex items-center justify-center p-4 md:p-6">
+    <div className="fixed inset-0 z-50 bg-[#0B0C0E]/92 backdrop-blur-sm flex items-center justify-center p-4 md:p-6">
       <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
+        initial={{ opacity: 0, scale: 0.97 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-2xl max-h-[92vh] flex flex-col rounded-2xl overflow-hidden bg-[#0a0f18] border border-rose-500/45 shadow-[0_0_65px_rgba(225,29,72,0.3)]"
+        transition={{ duration: 0.28, ease: 'easeOut' }}
+        className="w-full max-w-2xl max-h-[92vh] flex flex-col rounded-sm overflow-hidden bg-[#141518] border border-[#EAE4D9]/18 shadow-[0_32px_90px_rgba(0,0,0,0.88)] text-[#EAE4D9]"
       >
-        {/* Cinematic Top Banner */}
-        <div className="relative h-36 md:h-40 w-full overflow-hidden shrink-0">
+        {/* Noir Thriller Cinematic Banner */}
+        <div className="relative h-28 w-full overflow-hidden shrink-0 border-b border-white/10">
           {!bannerImgFailed ? (
             <img
               src="./assets/images/scenes/harbor_pump.jpg"
               alt="Harbor Pump Station Standoff"
               onError={() => setBannerImgFailed(true)}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover brightness-[0.72] contrast-[1.06]"
             />
           ) : (
-            <div className="w-full h-full bg-gradient-to-br from-rose-950/80 via-[#0a0f18] to-slate-950" />
+            <div className="w-full h-full bg-[#151210]" />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0a0f18] via-[#0a0f18]/50 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#141518] via-[#141518]/55 to-transparent" />
           <button
+            type="button"
             onClick={() => {
               audioEngine.playSfx('click');
               setShowConfrontationModal(false);
             }}
-            className="absolute top-3 right-3 p-2 rounded-full bg-black/65 text-slate-200 hover:bg-black/85 border border-slate-700/60 cursor-pointer transition"
+            className="absolute top-3 right-3 p-2 rounded-sm bg-[#0B0C0E]/75 hover:bg-[#1C1D21] text-[#A39B8F] hover:text-[#EAE4D9] border border-white/12 cursor-pointer transition"
             aria-label="Close Confrontation"
           >
             <X className="w-4 h-4" />
           </button>
-          <div className="absolute bottom-3.5 left-6">
-            <div className="text-[10px] font-bold uppercase tracking-[0.3em] text-rose-400">
-              ACT IV CLIMAX • SUBLEVEL B BENEATH PIER 4
+          <div className="absolute bottom-3 left-6 right-6">
+            <div className="text-[10px] font-mono-terminal uppercase tracking-[0.28em] text-[#B8935A]">
+              Act IV Climax · Sublevel B Beneath Pier 4
             </div>
-            <h2 className="text-2xl font-serif-noir font-bold text-white drop-shadow">
+            <h2 className="text-xl font-serif-noir font-semibold text-[#EAE4D9] mt-0.5">
               Face Brian Cooper
             </h2>
           </div>
         </div>
 
         {/* Scrollable Modal Body */}
-        <div className="p-6 overflow-y-auto space-y-5">
+        <div className="p-5 overflow-y-auto space-y-4">
           {step === 'keypad' ? (
             <div className="space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-amber-300 text-xs font-bold uppercase tracking-wider">
-                  <Lock className="w-4 h-4" />
-                  Steel Safe-Room Door Override
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/8">
+                <div className="flex items-center gap-2 text-[#B8935A] text-[11px] font-mono-terminal uppercase tracking-[0.2em]">
+                  <Lock className="w-3.5 h-3.5" />
+                  Bulkhead Safe-Room Override
                 </div>
-                <span className="text-[10px] font-mono-terminal text-slate-500">
-                  TYPE OR TAP 4-DIGIT DATE (MMDD)
+                <span className="text-[10px] font-mono-terminal text-[#6E685F]">
+                  4-DIGIT DATE (MMDD)
                 </span>
               </div>
 
-              <p className="text-sm text-slate-200 leading-relaxed">
-                Zoey is knocking from behind the reinforced bulkhead. Above you on the catwalk,
-                Brian Cooper’s voice echoes over the turbine hum:
-                <span className="italic text-amber-200 block mt-1.5">
-                  "If you truly remember my sister, Adam—punch in the date you broke your oath."
+              <p className="text-sm text-[#EAE4D9] leading-relaxed">
+                Zoey is knocking from behind the reinforced bulkhead. Above you on the iron catwalk,
+                Brian Cooper’s voice carries over the turbine hum:
+                <span className="font-serif-noir italic text-[#D9CEB2] block mt-2 pl-3 border-l-2 border-[#B8935A]/60">
+                  “If you truly remember my sister, Adam—punch in the date you broke your oath.”
                 </span>
               </p>
 
-              {/* Tactile 0–9 Brushed Steel Keypad */}
-              <div className="max-w-sm mx-auto rounded-2xl p-4 bg-gradient-to-b from-[#161e2b] to-[#0c1119] border border-slate-700/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_40px_rgba(0,0,0,0.65)] space-y-3.5">
-                {/* 4-Digit LED Readout Screen */}
-                <div className="rounded-xl bg-[#05080d] border border-slate-800 px-4 py-3 flex items-center justify-between gap-3 shadow-inner">
+              {/* Weathered Industrial Brushed-Steel Keypad */}
+              <div
+                className="max-w-xs mx-auto rounded-sm p-4 border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_18px_36px_rgba(0,0,0,0.75)] space-y-3.5"
+                style={{
+                  background: 'linear-gradient(180deg, #25272B 0%, #1A1B1E 50%, #141518 100%)',
+                }}
+              >
+                {/* Recessed Physical Readout */}
+                <div className="rounded-[2px] bg-[#0B0C0E] border border-[#2C2D32] px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-[inset_0_3px_10px_rgba(0,0,0,0.9)]">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`w-2.5 h-2.5 rounded-full ${
-                        codeError
-                          ? 'bg-rose-500 shadow-[0_0_10px_#f43f5e]'
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{
+                        backgroundColor: codeError
+                          ? '#9B2C2C'
                           : code.length === 4
-                          ? 'bg-amber-400 shadow-[0_0_10px_#fbbf24]'
-                          : 'bg-teal-500/70 animate-pulse'
-                      }`}
+                          ? '#C28B4E'
+                          : '#4C4840',
+                      }}
                     />
-                    <span className="text-[10px] font-mono-terminal uppercase tracking-widest text-slate-500">
-                      BULKHEAD-04
+                    <span className="text-[9px] font-mono-terminal uppercase tracking-widest text-[#6E685F]">
+                      BLK-04
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     {[0, 1, 2, 3].map((slotIdx) => {
                       const char = code[slotIdx];
                       return (
                         <div
                           key={slotIdx}
-                          className={`w-9 h-10 rounded-lg border font-mono-terminal text-lg font-bold flex items-center justify-center transition ${
+                          className={`w-8 h-9 rounded-[2px] border font-mono-terminal text-base font-bold flex items-center justify-center ${
                             char
-                              ? 'bg-amber-500/12 border-amber-400/65 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.18)]'
-                              : 'bg-slate-950 border-slate-800 text-slate-700'
+                              ? 'bg-[#17140F] border-[#B8935A]/55 text-[#D4A36A]'
+                              : 'bg-[#101113] border-white/8 text-[#3E3C38]'
                           }`}
                         >
-                          {char ?? '•'}
+                          {char ?? '·'}
                         </div>
                       );
                     })}
@@ -222,14 +230,14 @@ export const FinalConfrontationModal: React.FC = () => {
                     type="button"
                     onClick={backspaceCode}
                     disabled={code.length === 0}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800/80 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed transition"
+                    className="p-1 text-[#A39B8F] hover:text-[#EAE4D9] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed transition"
                     title="Backspace"
                   >
                     <Delete className="w-4 h-4" />
                   </button>
                 </div>
 
-                {/* 3x4 Steel Buttons */}
+                {/* Tactile Brushed-Metal Keys */}
                 <div className="grid grid-cols-3 gap-2">
                   {KEYPAD_ROWS.flat().map((keyLabel) => {
                     if (keyLabel === 'CLR') {
@@ -238,7 +246,7 @@ export const FinalConfrontationModal: React.FC = () => {
                           key="CLR"
                           type="button"
                           onClick={clearCode}
-                          className="h-11 rounded-xl bg-rose-950/55 hover:bg-rose-900/65 active:scale-95 border border-rose-500/35 text-rose-200 font-mono-terminal text-xs font-bold tracking-wider transition cursor-pointer shadow"
+                          className="h-11 rounded-[2px] bg-[#261B1B] hover:bg-[#332222] active:translate-y-px border border-[#9B2C2C]/45 text-[#EAE4D9] font-mono-terminal text-xs tracking-wider transition cursor-pointer"
                         >
                           CLR
                         </button>
@@ -250,10 +258,10 @@ export const FinalConfrontationModal: React.FC = () => {
                           key="ENT"
                           type="button"
                           onClick={() => submitCode(code)}
-                          className="h-11 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-95 text-slate-950 font-mono-terminal text-xs font-bold tracking-wider flex items-center justify-center gap-1 transition cursor-pointer shadow-lg shadow-amber-950/40"
+                          className="h-11 rounded-[2px] bg-[#2C251B] hover:bg-[#3A3022] active:translate-y-px border border-[#B8935A]/65 text-[#EAE4D9] font-mono-terminal text-xs tracking-wider flex items-center justify-center gap-1 transition cursor-pointer"
                         >
-                          <CornerDownLeft className="w-3.5 h-3.5" />
-                          ENTER
+                          <CornerDownLeft className="w-3.5 h-3.5 text-[#B8935A]" />
+                          ENT
                         </button>
                       );
                     }
@@ -262,7 +270,7 @@ export const FinalConfrontationModal: React.FC = () => {
                         key={keyLabel}
                         type="button"
                         onClick={() => pressDigit(keyLabel)}
-                        className="h-11 rounded-xl bg-gradient-to-b from-slate-800/95 to-slate-900 hover:from-slate-700 hover:to-slate-800 active:scale-95 border border-slate-600/50 text-slate-100 font-mono-terminal text-base font-bold transition cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_3px_8px_rgba(0,0,0,0.5)]"
+                        className="h-11 rounded-[2px] bg-[#23252A] hover:bg-[#2E3138] active:translate-y-px border border-white/12 text-[#EAE4D9] font-mono-terminal text-base font-semibold transition cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                       >
                         {keyLabel}
                       </button>
@@ -272,117 +280,105 @@ export const FinalConfrontationModal: React.FC = () => {
               </div>
 
               {codeError && (
-                <div className="p-3 rounded-xl bg-rose-950/45 border border-rose-500/40 text-xs text-rose-300 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+                <div className="p-3 rounded-[2px] bg-[#211515] border border-[#9B2C2C]/55 text-xs text-[#E8D5D5] flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#C25454]" />
                   <span>{codeError}</span>
                 </div>
               )}
             </div>
           ) : (
-            <div className="space-y-4">
-              <p className="text-sm text-slate-200 leading-relaxed">
-                The magnetic lock snaps open—Zoey is safe inside, eyes wide behind the reinforced
-                glass. Brian steps down to the wet concrete, thumb hovering over the Vault8
-                broadcast kill-switch:
+            <div className="space-y-3.5">
+              <p className="text-[13px] text-[#EAE4D9] leading-relaxed">
+                The magnetic bolt snaps open—Zoey stands alive behind the reinforced glass. Brian
+                descends to the wet concrete, thumb poised over the Vault8 broadcast switch:
               </p>
 
-              <blockquote className="p-4 rounded-xl bg-rose-950/35 border border-rose-500/35 text-xs italic text-rose-100 leading-relaxed">
-                "Kyle’s hit-and-run. Mr. Davis’s bribes. Maxwell’s murder cover-up. And your
+              <blockquote className="px-3.5 py-2.5 bg-[#1A1614] border-l-2 border-[#9B2C2C] font-serif-noir text-[13px] italic text-[#EAE4D9] leading-relaxed">
+                “Kyle’s hit-and-run. Mr. Davis’s bribes. Maxwell’s murder cover-up. And your
                 signature on Victoria’s file, Adam. Tell me what you’re going to do right now—and
-                don’t lie to me like you did eleven years ago."
+                don’t lie to me like you did eleven years ago.”
               </blockquote>
 
-              {/* Structured Case Readiness Chips */}
-              <div className="space-y-2">
-                <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400">
-                  Case Readiness Assessment
+              {/* Grounded Case Readiness Ledger */}
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-mono-terminal uppercase tracking-[0.22em] text-[#A39B8F]">
+                  Evidence &amp; Case Readiness
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                   <div
-                    className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 ${
+                    className={`px-2.5 py-1.5 rounded-[2px] border flex items-center justify-between gap-2 ${
                       hasAmanda
-                        ? 'bg-emerald-950/45 border-emerald-500/40 text-emerald-200'
-                        : 'bg-slate-900/80 border-slate-800 text-slate-400'
+                        ? 'bg-[#18211A] border-[#6B8E6B]/45 text-[#EAE4D9]'
+                        : 'bg-[#191A1E] border-white/8 text-[#6E685F]'
                     }`}
                   >
-                    <span className="flex items-center gap-1.5 font-medium truncate">
-                      <HeartHandshake className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                    <span className="flex items-center gap-1.5 truncate">
+                      <HeartHandshake className="w-3.5 h-3.5 shrink-0 text-[#B8935A]" />
                       Amanda Reconciled
                     </span>
                     {hasAmanda ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#88A88A] shrink-0" />
                     ) : (
-                      <Circle className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                      <Circle className="w-3.5 h-3.5 text-[#524E48] shrink-0" />
                     )}
                   </div>
 
                   <div
-                    className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 ${
+                    className={`px-2.5 py-1.5 rounded-[2px] border flex items-center justify-between gap-2 ${
                       hasVictoriaUv
-                        ? 'bg-violet-950/45 border-violet-500/45 text-violet-200'
-                        : 'bg-slate-900/80 border-slate-800 text-slate-400'
+                        ? 'bg-[#18211A] border-[#6B8E6B]/45 text-[#EAE4D9]'
+                        : 'bg-[#191A1E] border-white/8 text-[#6E685F]'
                     }`}
                   >
-                    <span className="flex items-center gap-1.5 font-medium truncate">
-                      <Sparkles className="w-3.5 h-3.5 shrink-0 text-violet-400" />
+                    <span className="flex items-center gap-1.5 truncate">
+                      <Flashlight className="w-3.5 h-3.5 shrink-0 text-[#B8935A]" />
                       Victoria UV Forgery
                     </span>
                     {hasVictoriaUv ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-violet-300 shrink-0" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#88A88A] shrink-0" />
                     ) : (
-                      <Circle className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                      <Circle className="w-3.5 h-3.5 text-[#524E48] shrink-0" />
                     )}
                   </div>
 
-                  <div
-                    className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 ${
-                      unlockedDiaryCount === totalDiaryPages
-                        ? 'bg-amber-950/40 border-amber-500/40 text-amber-200'
-                        : 'bg-slate-900/80 border-slate-800 text-slate-400'
-                    }`}
-                  >
-                    <span className="flex items-center gap-1.5 font-medium truncate">
-                      <BookOpen className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+                  <div className="px-2.5 py-1.5 rounded-[2px] border bg-[#191A1E] border-white/8 text-[#EAE4D9] flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 truncate text-[#A39B8F]">
+                      <BookOpen className="w-3.5 h-3.5 shrink-0 text-[#B8935A]" />
                       Zoey Diary Pages
                     </span>
-                    <span className="font-mono-terminal font-bold shrink-0">
+                    <span className="font-mono-terminal text-[#EAE4D9] shrink-0">
                       {unlockedDiaryCount}/{totalDiaryPages}
                     </span>
                   </div>
 
-                  <div
-                    className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 ${
-                      foundAudioClues === totalAudioClues
-                        ? 'bg-teal-950/40 border-teal-500/40 text-teal-200'
-                        : 'bg-slate-900/80 border-slate-800 text-slate-400'
-                    }`}
-                  >
-                    <span className="flex items-center gap-1.5 font-medium truncate">
-                      <Radio className="w-3.5 h-3.5 shrink-0 text-teal-400" />
+                  <div className="px-2.5 py-1.5 rounded-[2px] border bg-[#191A1E] border-white/8 text-[#EAE4D9] flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 truncate text-[#A39B8F]">
+                      <Radio className="w-3.5 h-3.5 shrink-0 text-[#B8935A]" />
                       Audio Clues
                     </span>
-                    <span className="font-mono-terminal font-bold shrink-0">
+                    <span className="font-mono-terminal text-[#EAE4D9] shrink-0">
                       {foundAudioClues}/{totalAudioClues}
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* Three Ending Choice Buttons */}
-              <div className="space-y-2.5 pt-1">
+              {/* Three Stark Prestige Verdict Choices */}
+              <div className="space-y-2 pt-2 border-t border-white/10">
                 <button
+                  type="button"
                   onClick={() => triggerEnding(hasFullTruth ? 'true_light' : 'ashes_vault8')}
-                  className="w-full text-left p-4 rounded-xl bg-gradient-to-r from-amber-500/20 to-emerald-500/15 hover:from-amber-500/30 hover:to-emerald-500/25 border border-amber-400/60 transition cursor-pointer"
+                  className="w-full text-left px-3.5 py-2.5 rounded-[2px] bg-[#1C1D21] hover:bg-[#23252A] border border-white/12 border-l-2 border-l-[#B8935A] transition cursor-pointer group"
                 >
-                  <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
-                    <ShieldCheck className="w-4 h-4 shrink-0" />
-                    Expose Maxwell’s Forgery & Own Your Past Honestly
+                  <div className="flex items-center gap-2 text-[13px] font-serif-noir font-semibold text-[#EAE4D9] group-hover:text-[#F5F0E6]">
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-[#B8935A]" />
+                    Expose Maxwell’s Forgery &amp; Own Your Past Honestly
                   </div>
-                  <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
-                    Broadcast the full truth—Kyle, Maxwell, and your own 2012 mistake—and ask Brian
-                    to walk into the dawn with you.{' '}
+                  <p className="text-[11px] text-[#A39B8F] mt-0.5 leading-snug">
+                    Broadcast the full truth—Kyle, Maxwell, and your own 2012 signature—and ask
+                    Brian to step into the dawn with you.{' '}
                     {!hasFullTruth && (
-                      <span className="text-amber-300/90 font-medium">
+                      <span className="text-[#B8935A]">
                         (Requires Amanda Reconciled + Victoria UV Forgery for True Ending)
                       </span>
                     )}
@@ -390,28 +386,30 @@ export const FinalConfrontationModal: React.FC = () => {
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => triggerEnding('ashes_vault8')}
-                  className="w-full text-left p-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-teal-500/40 transition cursor-pointer"
+                  className="w-full text-left px-3.5 py-2.5 rounded-[2px] bg-[#1C1D21] hover:bg-[#23252A] border border-white/12 border-l-2 border-l-[#A39B8F] transition cursor-pointer"
                 >
-                  <div className="flex items-center gap-2 text-xs font-bold text-teal-300">
-                    <Flame className="w-4 h-4 shrink-0" />
-                    Grab Zoey & Pull the Flood Alarm to Escape
+                  <div className="flex items-center gap-2 text-[13px] font-serif-noir font-semibold text-[#EAE4D9]">
+                    <Flame className="w-3.5 h-3.5 shrink-0 text-[#A39B8F]" />
+                    Grab Zoey &amp; Pull the Flood Alarm to Escape
                   </div>
-                  <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
-                    Prioritize getting Zoey out immediately before the storm floods Pier 4—letting
-                    Brian vanish back into the mist.
+                  <p className="text-[11px] text-[#A39B8F] mt-0.5 leading-snug">
+                    Get Zoey out immediately before high tide floods Pier 4—letting Brian disappear
+                    into the harbor fog.
                   </p>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => triggerEnding('black_rose')}
-                  className="w-full text-left p-4 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/45 transition cursor-pointer"
+                  className="w-full text-left px-3.5 py-2.5 rounded-[2px] bg-[#1B1516] hover:bg-[#241A1B] border border-white/10 border-l-2 border-l-[#9B2C2C] transition cursor-pointer"
                 >
-                  <div className="text-xs font-bold text-rose-300">
+                  <div className="text-[13px] font-serif-noir font-semibold text-[#EAE4D9]">
                     Take the Full Fall Alone to Buy Zoey’s Freedom
                   </div>
-                  <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
-                    Accept Brian’s Black Rose verdict on yourself so nobody else in Riverstone can
+                  <p className="text-[11px] text-[#A39B8F] mt-0.5 leading-snug">
+                    Accept Brian’s Black Rose verdict on yourself so nobody in Riverstone can ever
                     touch Zoey or your family.
                   </p>
                 </button>

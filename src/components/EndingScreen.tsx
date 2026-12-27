@@ -1,16 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import {
-  RotateCcw,
-  Home,
-  Trophy,
-  Clock,
-  FileCheck,
-  Search,
-  Award,
-  BookOpen,
-  HeartHandshake,
-} from 'lucide-react';
+import { RotateCcw, Home, Search } from 'lucide-react';
 import { ENDINGS } from '../data/storyActs';
 import { EVIDENCE_ITEMS } from '../data/evidenceData';
 import { ZOEY_DIARY_PAGES } from '../data/chatsData';
@@ -22,9 +12,6 @@ interface DetectiveRankInfo {
   grade: 'S' | 'A' | 'B';
   title: string;
   score: number;
-  ringClass: string;
-  textClass: string;
-  bgClass: string;
 }
 
 function computeDetectiveRank(params: {
@@ -59,33 +46,12 @@ function computeDetectiveRank(params: {
   const score = Math.min(100, endingPts + uvPts + diaryPts + audioPts + trustPts);
 
   if (score >= 80 && hasTrueEnding) {
-    return {
-      grade: 'S',
-      title: 'Master Detective',
-      score,
-      ringClass: 'border-amber-400/80 shadow-[0_0_28px_rgba(245,158,11,0.35)]',
-      textClass: 'text-amber-300',
-      bgClass: 'bg-gradient-to-br from-amber-500/25 via-amber-950/60 to-slate-950',
-    };
+    return { grade: 'S', title: 'Master Detective', score };
   }
   if (score >= 56) {
-    return {
-      grade: 'A',
-      title: 'Senior Investigator',
-      score,
-      ringClass: 'border-teal-400/75 shadow-[0_0_24px_rgba(45,212,191,0.28)]',
-      textClass: 'text-teal-300',
-      bgClass: 'bg-gradient-to-br from-teal-500/20 via-slate-900/80 to-slate-950',
-    };
+    return { grade: 'A', title: 'Senior Investigator', score };
   }
-  return {
-    grade: 'B',
-    title: 'Field Detective',
-    score,
-    ringClass: 'border-slate-500/70 shadow-[0_0_18px_rgba(148,163,184,0.18)]',
-    textClass: 'text-slate-200',
-    bgClass: 'bg-gradient-to-br from-slate-700/25 via-slate-900/85 to-slate-950',
-  };
+  return { grade: 'B', title: 'Field Detective', score };
 }
 
 export const EndingScreen: React.FC = () => {
@@ -130,164 +96,172 @@ export const EndingScreen: React.FC = () => {
     totalTrust,
   });
 
+  const isBlackRose = activeEnding === 'black_rose';
+
   return (
-    <div className="relative w-full h-full overflow-y-auto flex flex-col px-6 py-8 noir-film-grain">
+    <div className="relative w-full h-full overflow-y-auto flex flex-col px-6 py-10 noir-film-grain text-[#EAE4D9] bg-[#0B0C0E]">
+      {/* Full-Bleed Dawn / Epilogue Painting */}
       {!bgFailed ? (
         <img
           src={ending.image}
           alt={ending.title}
           onError={() => setBgFailed(true)}
-          className="fixed inset-0 w-full h-full object-cover select-none"
+          className="fixed inset-0 w-full h-full object-cover select-none brightness-[0.52] saturate-[0.88]"
           draggable={false}
         />
       ) : (
-        <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_top,#172032_0%,#060a11_65%,#030509_100%)]" />
+        <div className="fixed inset-0 bg-[#0B0C0E]" />
       )}
-      <div className="fixed inset-0 bg-gradient-to-t from-[#05080f] via-[#070b14]/84 to-[#05080f]/62 pointer-events-none" />
+      <div className="fixed inset-0 bg-gradient-to-t from-[#0B0C0E] via-[#0B0C0E]/78 to-[#0B0C0E]/50 pointer-events-none" />
       <div className="fixed inset-0 noir-vignette pointer-events-none" />
 
+      {/* Prestige Editorial Film Epilogue */}
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.75 }}
-        className="relative z-30 my-auto mx-auto max-w-3xl w-full rounded-3xl bg-[#090f19]/92 backdrop-blur-xl border border-slate-700/70 p-7 md:p-9 shadow-2xl space-y-6"
+        transition={{ duration: 0.7, ease: 'easeOut' }}
+        className="relative z-30 my-auto mx-auto max-w-3xl w-full bg-[#0B0C0E]/72 backdrop-blur-md border border-white/10 px-8 py-9 md:px-11 md:py-10 shadow-[0_32px_90px_rgba(0,0,0,0.8)] space-y-7"
       >
-        {/* Header with Ending Title & Detective Rank Seal */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-5">
-          <div className="space-y-1.5">
+        {/* Chapter Closing Header + Quiet Stamped Rank */}
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 pb-6 border-b border-white/12">
+          <div className="space-y-2">
             <div
-              className="text-xs font-bold uppercase tracking-[0.32em]"
-              style={{ color: ending.accent }}
+              className={`text-[10px] font-mono-terminal uppercase tracking-[0.32em] ${
+                isBlackRose ? 'text-[#C25454]' : 'text-[#B8935A]'
+              }`}
             >
-              {ending.badge}
+              An Elmwood Trail · Episode IV · {ending.badge}
             </div>
-            <h1 className="text-3xl md:text-4xl font-serif-noir font-bold text-white leading-tight">
+            <h1 className="text-3xl md:text-4xl font-serif-noir font-semibold text-[#EAE4D9] tracking-tight leading-tight">
               {ending.title}
             </h1>
-            <p className="text-sm text-slate-300">{ending.subtitle}</p>
+            <p className="font-serif-noir italic text-sm text-[#A39B8F]">{ending.subtitle}</p>
           </div>
 
-          {/* Detective Rank Badge (S / A / B) */}
-          <div
-            className={`shrink-0 rounded-2xl border px-4 py-3 flex items-center gap-3.5 ${rank.bgClass} ${rank.ringClass}`}
-          >
-            <div className="w-12 h-12 rounded-xl bg-black/50 border border-white/10 flex items-center justify-center">
-              <span className={`font-serif-noir text-3xl font-bold leading-none ${rank.textClass}`}>
+          {/* Grounded Brass Case Seal */}
+          <div className="shrink-0 flex items-center gap-3.5 pl-4 border-l border-[#B8935A]/35">
+            <div className="w-11 h-11 rounded-[2px] border border-[#B8935A]/60 bg-[#141518] flex items-center justify-center">
+              <span className="font-serif-noir text-2xl font-semibold text-[#B8935A] leading-none">
                 {rank.grade}
               </span>
             </div>
             <div>
-              <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400">
-                <Award className={`w-3.5 h-3.5 ${rank.textClass}`} />
-                Detective Rank
+              <div className="text-[10px] font-mono-terminal uppercase tracking-[0.22em] text-[#A39B8F]">
+                Case Rating
               </div>
-              <div className={`text-sm font-bold ${rank.textClass}`}>{rank.title}</div>
-              <div className="text-[10px] font-mono-terminal text-slate-400 mt-0.5">
-                CASE SCORE: {rank.score} / 100
+              <div className="text-sm font-serif-noir text-[#EAE4D9]">{rank.title}</div>
+              <div className="text-[10px] font-mono-terminal text-[#6E685F]">
+                Score {rank.score} / 100
               </div>
             </div>
           </div>
-        </div>
+        </header>
 
-        {/* Narrative Epilogue */}
-        <div className="space-y-3.5 text-sm text-slate-200 leading-relaxed">
+        {/* Narrative Epilogue Prose */}
+        <div className="space-y-4 font-serif-noir text-[15px] text-[#E5DFD3] leading-[1.78]">
           {ending.paragraphs.map((p, idx) => (
             <p key={idx}>{p}</p>
           ))}
         </div>
 
-        {/* Riverstone Case Closed Dispatch */}
-        <div className="rounded-2xl bg-slate-950/75 border border-amber-500/25 p-5 space-y-2">
-          <div className="text-[11px] font-bold uppercase tracking-[0.26em] text-amber-400">
+        {/* Riverstone Morning After Dispatch */}
+        <div className="pt-5 border-t border-white/10 space-y-2.5">
+          <div className="text-[10px] font-mono-terminal uppercase tracking-[0.28em] text-[#B8935A]">
             Epilogue — Riverstone Case Closed
           </div>
-          {ending.epilogueLines.map((line, i) => (
-            <p key={i} className="text-xs text-slate-300 leading-relaxed">
-              • {line}
-            </p>
-          ))}
+          <div className="space-y-2">
+            {ending.epilogueLines.map((line, i) => (
+              <p key={i} className="text-xs text-[#BFB8AC] leading-relaxed pl-3 border-l border-white/15">
+                {line}
+              </p>
+            ))}
+          </div>
         </div>
 
-        {/* Forensic Depth & Investigation Stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
-          <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-            <Trophy className="w-4 h-4 text-amber-400 mx-auto mb-1" />
-            <div className="text-sm font-bold text-white">{unlockedEndings.length} / 3</div>
-            <div className="text-[10px] uppercase tracking-wider text-slate-400">Endings</div>
+        {/* Quiet Case Ledger Stats Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 py-4 border-y border-white/10 text-left">
+          <div>
+            <div className="text-[10px] font-mono-terminal uppercase tracking-wider text-[#6E685F]">
+              Endings
+            </div>
+            <div className="text-sm font-mono-terminal text-[#EAE4D9] mt-0.5">
+              {unlockedEndings.length} / 3
+            </div>
           </div>
-
-          <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-            <FileCheck className="w-4 h-4 text-violet-400 mx-auto mb-1" />
-            <div className="text-sm font-bold text-white">
+          <div>
+            <div className="text-[10px] font-mono-terminal uppercase tracking-wider text-[#6E685F]">
+              UV Traces
+            </div>
+            <div className="text-sm font-mono-terminal text-[#EAE4D9] mt-0.5">
               {inspectedUvIds.length} / {uvTotal}
             </div>
-            <div className="text-[10px] uppercase tracking-wider text-slate-400">UV Secrets</div>
           </div>
-
-          <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-            <BookOpen className="w-4 h-4 text-teal-400 mx-auto mb-1" />
-            <div className="text-sm font-bold text-white">
-              {diaryCount}/{diaryTotal} • {audioCount}/{audioTotal}
+          <div>
+            <div className="text-[10px] font-mono-terminal uppercase tracking-wider text-[#6E685F]">
+              Diary · Audio
             </div>
-            <div className="text-[10px] uppercase tracking-wider text-slate-400">
-              Diary & Audio
+            <div className="text-sm font-mono-terminal text-[#EAE4D9] mt-0.5">
+              {diaryCount}/{diaryTotal} · {audioCount}/{audioTotal}
             </div>
           </div>
-
-          <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-            <HeartHandshake className="w-4 h-4 text-emerald-400 mx-auto mb-1" />
-            <div className="text-sm font-bold text-white">+{totalTrust}</div>
-            <div className="text-[10px] uppercase tracking-wider text-slate-400">Ally Trust</div>
+          <div>
+            <div className="text-[10px] font-mono-terminal uppercase tracking-wider text-[#6E685F]">
+              Ally Trust
+            </div>
+            <div className="text-sm font-mono-terminal text-[#EAE4D9] mt-0.5">+{totalTrust}</div>
           </div>
-
-          <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 col-span-2 sm:col-span-1">
-            <Clock className="w-4 h-4 text-rose-400 mx-auto mb-1" />
-            <div className="text-sm font-bold text-white">{mins} min</div>
-            <div className="text-[10px] uppercase tracking-wider text-slate-400">
-              {unlockedEvidence.length} Exhibits
+          <div>
+            <div className="text-[10px] font-mono-terminal uppercase tracking-wider text-[#6E685F]">
+              Time · Exhibits
+            </div>
+            <div className="text-sm font-mono-terminal text-[#EAE4D9] mt-0.5">
+              {mins}m · {unlockedEvidence.length}
             </div>
           </div>
         </div>
 
-        {/* Footer Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2">
-          <div className="flex flex-wrap items-center gap-2.5">
+        {/* Clean Borderless Editorial Footer Actions */}
+        <footer className="flex flex-wrap items-center justify-between gap-4 pt-1">
+          <div className="flex flex-wrap items-center gap-6">
             <button
+              type="button"
               onClick={() => {
                 audioEngine.playSfx('click');
                 setShowConfrontationModal(false);
                 setScreen('playing');
               }}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 border border-teal-400/45 text-xs font-bold text-teal-200 cursor-pointer transition"
+              className="group flex items-center gap-2 py-1 pl-3 border-l-2 border-transparent hover:border-[#B8935A] text-xs font-mono-terminal uppercase tracking-[0.18em] text-[#A39B8F] hover:text-[#EAE4D9] transition cursor-pointer"
             >
-              <Search className="w-4 h-4 text-teal-300" />
+              <Search className="w-3.5 h-3.5 text-[#B8935A]" />
               Return to Investigation
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 audioEngine.playSfx('click');
                 setScreen('playing');
                 setShowConfrontationModal(true);
               }}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-100 cursor-pointer transition"
+              className="group flex items-center gap-2 py-1 pl-3 border-l-2 border-transparent hover:border-[#B8935A] text-xs font-mono-terminal uppercase tracking-[0.18em] text-[#A39B8F] hover:text-[#EAE4D9] transition cursor-pointer"
             >
-              <RotateCcw className="w-4 h-4 text-amber-400" />
-              Replay Final Standoff
+              <RotateCcw className="w-3.5 h-3.5 text-[#B8935A]" />
+              Replay Standoff
             </button>
           </div>
 
           <button
+            type="button"
             onClick={() => {
               audioEngine.playSfx('click');
               setScreen('menu');
             }}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-bold text-slate-950 cursor-pointer transition shadow-lg shadow-amber-950/30"
+            className="flex items-center gap-2 py-1 pl-3 border-l-2 border-[#B8935A] text-xs font-mono-terminal uppercase tracking-[0.2em] text-[#EAE4D9] hover:text-[#F5EFE4] transition cursor-pointer"
           >
-            <Home className="w-4 h-4" />
-            Main Menu
+            <Home className="w-3.5 h-3.5 text-[#B8935A]" />
+            Return to Menu
           </button>
-        </div>
+        </footer>
       </motion.div>
     </div>
   );

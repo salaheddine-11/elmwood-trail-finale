@@ -1,20 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Play,
-  RotateCcw,
-  BookOpen,
-  FolderOpen,
-  Settings,
-  Power,
   Volume2,
   VolumeX,
   Maximize2,
-  CloudRain,
-  Captions,
-  Music,
-  Mic,
-  SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import { useGameStore } from '../engine/store';
 import { audioEngine } from '../engine/audioEngine';
@@ -24,6 +14,8 @@ export const MainMenu: React.FC = () => {
   const {
     saveSlots,
     refreshSaveSlots,
+    hasAutosave,
+    loadAutosave,
     startNewGame,
     loadFromSlot,
     setShowRecap,
@@ -39,15 +31,14 @@ export const MainMenu: React.FC = () => {
     toggleMute,
   } = useGameStore();
 
-  const [panel, setPanel] = useState<'none' | 'saves' | 'settings'>('none');
+  const [panel, setPanel] = useState<'none' | 'saves' | 'options'>('none');
   const [heroFailed, setHeroFailed] = useState(false);
-  const [iconFailed, setIconFailed] = useState(false);
 
   useEffect(() => {
     refreshSaveSlots();
   }, [refreshSaveSlots]);
 
-  const hasAutosave = Boolean(saveSlots.autosave);
+  const canContinue = hasAutosave();
 
   const handleToggleFullscreen = () => {
     audioEngine.playSfx('click');
@@ -62,59 +53,64 @@ export const MainMenu: React.FC = () => {
     }
   };
 
-  const volumeChannels: Array<{
-    key: keyof AudioVolumes;
-    label: string;
-    icon: React.ReactNode;
-  }> = [
-    { key: 'master', label: 'Master Volume', icon: <Volume2 className="w-3.5 h-3.5 text-amber-400" /> },
-    { key: 'music', label: 'Noir Score & Rain', icon: <Music className="w-3.5 h-3.5 text-teal-400" /> },
-    { key: 'voice', label: 'Voice Calls', icon: <Mic className="w-3.5 h-3.5 text-rose-400" /> },
+  const volumeChannels: Array<{ key: keyof AudioVolumes; label: string }> = [
+    { key: 'master', label: 'Master' },
+    { key: 'music', label: 'Score & Rain' },
+    { key: 'voice', label: 'Voice Calls' },
   ];
 
+  const menuLinkClass =
+    'group relative flex items-baseline justify-between w-full text-left py-2.5 pl-4 -ml-4 border-l-2 border-transparent hover:border-[#B8935A] text-[#A39B8F] hover:text-[#EAE4D9] transition-all duration-200 cursor-pointer';
+
+  const primaryMenuLinkClass =
+    'group relative flex items-baseline justify-between w-full text-left py-2.5 pl-4 -ml-4 border-l-2 border-[#B8935A]/80 hover:border-[#EAE4D9] text-[#EAE4D9] transition-all duration-200 cursor-pointer';
+
   return (
-    <div className="relative w-full h-full overflow-hidden flex items-center justify-between px-10 md:px-14 py-10 noir-film-grain">
-      {/* Full-bleed Riverstone Rain Key Art */}
+    <div className="relative w-full h-full overflow-hidden flex items-center justify-between px-12 md:px-20 py-12 bg-[#0B0C0E] noir-film-grain">
+      {/* Full-bleed Riverstone Harbor Key Art */}
       {!heroFailed ? (
         <motion.img
           src="./assets/images/scenes/main_menu.jpg"
           alt="Riverstone Harbor at Midnight"
           onError={() => setHeroFailed(true)}
-          initial={{ scale: 1.08, opacity: 0 }}
-          animate={{ scale: 1.02, opacity: 1 }}
-          transition={{ duration: 1.6, ease: 'easeOut' }}
+          initial={{ scale: 1.06, opacity: 0 }}
+          animate={{ scale: 1.01, opacity: 1 }}
+          transition={{ duration: 1.8, ease: 'easeOut' }}
           className="absolute inset-0 w-full h-full object-cover object-center select-none"
           draggable={false}
         />
       ) : (
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,#17253a_0%,#080d16_58%,#04070c_100%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,#1D1814_0%,#0E0F11_62%,#0B0C0E_100%)]" />
       )}
 
-      {/* Layered Cinematic Scrims */}
-      <div className="absolute inset-0 bg-gradient-to-r from-[#05080d]/95 via-[#070b12]/72 to-[#05080d]/35 pointer-events-none" />
+      {/* Subtle Editorial Left Scrim — lets the harbor art breathe on the right */}
+      <div className="absolute inset-0 bg-gradient-to-r from-[#0B0C0E]/92 via-[#0B0C0E]/58 to-[#0B0C0E]/18 pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0B0C0E]/75 via-transparent to-[#0B0C0E]/40 pointer-events-none" />
       <div className="absolute inset-0 noir-vignette pointer-events-none" />
 
-      {/* Top-Right Anchored Utility Controls */}
-      <div className="absolute top-6 right-8 z-40 flex items-center gap-2">
+      {/* Minimal Bare Utility Icons Top-Right */}
+      <div className="absolute top-7 right-9 z-40 flex items-center gap-5">
         <button
+          type="button"
           onClick={() => {
             audioEngine.unlock();
             toggleMute();
           }}
-          className="p-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-900 backdrop-blur-md border border-slate-700/70 text-slate-300 shadow-lg transition cursor-pointer"
+          className="text-[#A39B8F]/80 hover:text-[#EAE4D9] transition-colors cursor-pointer p-1"
           title={muted ? 'Unmute Audio' : 'Mute Audio'}
           aria-label={muted ? 'Unmute Audio' : 'Mute Audio'}
         >
           {muted ? (
-            <VolumeX className="w-4 h-4 text-rose-400" />
+            <VolumeX className="w-4 h-4 text-[#9B2C2C]" />
           ) : (
-            <Volume2 className="w-4 h-4 text-teal-400" />
+            <Volume2 className="w-4 h-4" />
           )}
         </button>
 
         <button
+          type="button"
           onClick={handleToggleFullscreen}
-          className="p-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-900 backdrop-blur-md border border-slate-700/70 text-slate-300 shadow-lg transition cursor-pointer"
+          className="text-[#A39B8F]/80 hover:text-[#EAE4D9] transition-colors cursor-pointer p-1"
           title="Toggle Fullscreen"
           aria-label="Toggle Fullscreen"
         >
@@ -122,237 +118,243 @@ export const MainMenu: React.FC = () => {
         </button>
       </div>
 
-      {/* Left Column: Title & Actions */}
+      {/* Left Column: Prestige Title & Borderless Editorial Menu */}
       <motion.div
-        initial={{ opacity: 0, x: -24 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.9, delay: 0.15 }}
-        className="relative z-30 max-w-xl flex flex-col gap-7"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.9, delay: 0.15, ease: 'easeOut' }}
+        className="relative z-30 max-w-lg flex flex-col justify-between h-full py-6"
       >
-        <div className="flex items-center gap-3">
-          {!iconFailed ? (
-            <img
-              src="./assets/images/app_icon.jpg"
-              alt="White & Black Rose Emblem"
-              onError={() => setIconFailed(true)}
-              className="w-12 h-12 rounded-xl border border-amber-500/40 shadow-lg shadow-rose-950/50 object-cover"
-            />
-          ) : (
-            <div className="w-12 h-12 rounded-xl border border-amber-500/40 bg-rose-950/60 flex items-center justify-center font-serif-noir font-bold text-amber-300">
-              IV
-            </div>
-          )}
-          <div>
-            <div className="text-[11px] uppercase tracking-[0.32em] text-amber-400/90 font-semibold">
-              Private PC Collector’s Edition
-            </div>
-            <div className="text-xs text-slate-400 tracking-wide">
-              Riverstone Case File #04 • Fan Finale
-            </div>
+        {/* Top Metadata Whisper */}
+        <div className="text-[11px] font-mono-terminal uppercase tracking-[0.28em] text-[#A39B8F]/75">
+          Riverstone Case File #04
+        </div>
+
+        {/* Title Block + Editorial Menu */}
+        <div className="space-y-10 my-auto">
+          <div className="space-y-3">
+            <p className="text-[11px] uppercase tracking-[0.34em] text-[#B8935A] font-medium">
+              An Elmwood Trail · Episode IV
+            </p>
+            <h1 className="text-5xl md:text-[62px] font-serif-noir font-normal tracking-tight text-[#EAE4D9] leading-[1.04] drop-shadow-[0_6px_28px_rgba(0,0,0,0.85)]">
+              Shadows of
+              <span className="block">Riverstone</span>
+            </h1>
+            <div className="w-24 h-px bg-[#B8935A]/55 pt-0 mt-4" />
+            <p className="text-[#A39B8F] text-[13px] leading-relaxed max-w-sm pt-2">
+              Three days after Zoey Leonard vanished on Elmwood Trail, a swapped bracelet
+              leads Detective Adam Lane to Kyle’s gates in the midnight rain.
+            </p>
           </div>
-        </div>
 
-        <div className="space-y-2">
-          <p className="text-xs uppercase tracking-[0.38em] text-rose-400/90 font-semibold">
-            An Elmwood Trail — Episode 4
-          </p>
-          <h1 className="text-5xl md:text-6xl font-serif-noir font-bold tracking-tight text-slate-50 leading-[1.06] drop-shadow-[0_6px_28px_rgba(0,0,0,0.85)]">
-            Shadows of
-            <span className="block text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-amber-100 to-teal-200">
-              Riverstone
-            </span>
-          </h1>
-          <p className="text-slate-300/90 text-sm leading-relaxed max-w-md pt-2">
-            Picking up one second after Kyle’s mansion gates. Uncover the hidden hit-and-run,
-            breach Vault8’s final gate, face the ghost of Victoria Cooper, and bring Zoey Leonard
-            home.
-          </p>
-        </div>
+          {/* Borderless Editorial Menu Links */}
+          <nav className="flex flex-col max-w-xs space-y-0.5" aria-label="Main Menu">
+            {canContinue && (
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.unlock();
+                  loadAutosave();
+                }}
+                className={primaryMenuLinkClass}
+              >
+                <span className="font-serif-noir text-[19px] tracking-wide group-hover:translate-x-1 transition-transform">
+                  Continue Investigation
+                </span>
+                {saveSlots.autosave && (
+                  <span className="font-mono-terminal text-[10px] uppercase tracking-[0.2em] text-[#B8935A]">
+                    Act {saveSlots.autosave.act}
+                  </span>
+                )}
+              </button>
+            )}
 
-        {/* Primary Menu Buttons */}
-        <div className="flex flex-col gap-2.5 max-w-xs">
-          {hasAutosave && (
             <button
+              type="button"
+              onClick={() => startNewGame()}
+              className={canContinue ? menuLinkClass : primaryMenuLinkClass}
+            >
+              <span className="font-serif-noir text-[19px] tracking-wide group-hover:translate-x-1 transition-transform">
+                New Investigation
+              </span>
+              {!canContinue && (
+                <span className="font-mono-terminal text-[10px] uppercase tracking-[0.2em] text-[#B8935A]">
+                  Begin
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 audioEngine.unlock();
-                loadFromSlot('autosave');
+                audioEngine.playSfx('click');
+                setShowRecap(true);
               }}
-              className="group flex items-center justify-between px-5 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-semibold shadow-lg shadow-amber-900/35 transition cursor-pointer"
+              className={menuLinkClass}
             >
-              <span className="flex items-center gap-3">
-                <Play className="w-4 h-4 fill-slate-950" />
-                Continue Investigation
-              </span>
-              <span className="text-[11px] font-bold opacity-80">
-                ACT {saveSlots.autosave.act}
+              <span className="font-serif-noir text-[17px] tracking-wide group-hover:translate-x-1 transition-transform">
+                Previously on Elmwood (Ep. 1–3)
               </span>
             </button>
-          )}
 
-          <button
-            onClick={() => startNewGame()}
-            className={`group flex items-center justify-between px-5 py-3.5 rounded-xl font-semibold transition cursor-pointer ${
-              hasAutosave
-                ? 'bg-slate-900/80 hover:bg-slate-800/90 border border-slate-700/70 text-slate-100'
-                : 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 shadow-lg shadow-amber-900/35'
-            }`}
-          >
-            <span className="flex items-center gap-3">
-              {hasAutosave ? (
-                <RotateCcw className="w-4 h-4 text-amber-400" />
-              ) : (
-                <Play className="w-4 h-4 fill-slate-950" />
-              )}
-              {hasAutosave ? 'New Investigation' : 'Begin Episode 4'}
-            </span>
-            <span className="text-[11px] opacity-75">4 ACTS</span>
-          </button>
-
-          <button
-            onClick={() => {
-              audioEngine.unlock();
-              audioEngine.playSfx('click');
-              setShowRecap(true);
-            }}
-            className="flex items-center justify-between px-5 py-3 rounded-xl bg-slate-900/75 hover:bg-slate-800/90 border border-teal-500/30 text-teal-200 text-sm font-medium transition cursor-pointer"
-          >
-            <span className="flex items-center gap-3">
-              <BookOpen className="w-4 h-4 text-teal-400" />
-              Previously on Elmwood (Ep. 1–3)
-            </span>
-            <span className="text-[10px] uppercase tracking-wider text-teal-400/80">Recap</span>
-          </button>
-
-          <div className="grid grid-cols-2 gap-2.5">
             <button
+              type="button"
               onClick={() => {
                 audioEngine.unlock();
                 audioEngine.playSfx('click');
                 setPanel(panel === 'saves' ? 'none' : 'saves');
               }}
-              className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-medium transition cursor-pointer ${
-                panel === 'saves'
-                  ? 'bg-amber-500/15 border-amber-400/50 text-amber-200'
-                  : 'bg-slate-900/70 hover:bg-slate-800/80 border-slate-700/60 text-slate-200'
+              className={`${menuLinkClass} ${
+                panel === 'saves' ? '!border-[#B8935A] !text-[#EAE4D9]' : ''
               }`}
             >
-              <FolderOpen className="w-4 h-4" />
-              Load Slot
+              <span className="font-serif-noir text-[17px] tracking-wide group-hover:translate-x-1 transition-transform">
+                Load Case File
+              </span>
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 audioEngine.unlock();
                 audioEngine.playSfx('click');
-                setPanel(panel === 'settings' ? 'none' : 'settings');
+                setPanel(panel === 'options' ? 'none' : 'options');
               }}
-              className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-medium transition cursor-pointer ${
-                panel === 'settings'
-                  ? 'bg-amber-500/15 border-amber-400/50 text-amber-200'
-                  : 'bg-slate-900/70 hover:bg-slate-800/80 border-slate-700/60 text-slate-200'
+              className={`${menuLinkClass} ${
+                panel === 'options' ? '!border-[#B8935A] !text-[#EAE4D9]' : ''
               }`}
             >
-              <Settings className="w-4 h-4" />
-              Settings
+              <span className="font-serif-noir text-[17px] tracking-wide group-hover:translate-x-1 transition-transform">
+                Options
+              </span>
             </button>
-          </div>
 
-          {window.elmwoodDesktop && (
-            <button
-              onClick={() => window.elmwoodDesktop?.quit()}
-              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/25 text-rose-200/85 text-xs font-medium transition cursor-pointer mt-1"
-            >
-              <Power className="w-3.5 h-3.5" />
-              Exit to Windows
-            </button>
-          )}
+            {window.elmwoodDesktop && (
+              <button
+                type="button"
+                onClick={() => window.elmwoodDesktop?.quit()}
+                className="group relative flex items-baseline justify-between w-full text-left py-2.5 pl-4 -ml-4 border-l-2 border-transparent hover:border-[#9B2C2C] text-[#6E685F] hover:text-[#EAE4D9] transition-all duration-200 cursor-pointer mt-2"
+              >
+                <span className="font-serif-noir text-[16px] tracking-wide group-hover:translate-x-1 transition-transform">
+                  Exit
+                </span>
+              </button>
+            )}
+          </nav>
+        </div>
+
+        {/* Bottom Subtle Credit Whisper */}
+        <div className="text-[11px] text-[#6E685F] tracking-wide">
+          Private Fan Finale · Best experienced with headphones
         </div>
       </motion.div>
 
-      {/* Right Column: Contextual Drawer (Save Slots or Settings) */}
-      <div className="relative z-30 w-[400px] max-w-full flex flex-col items-end justify-center">
+      {/* Right Column: Quiet Matte Contextual Drawer (Load Case File / Options) */}
+      <div className="relative z-30 w-[370px] max-w-full flex flex-col items-end justify-center">
         <AnimatePresence mode="wait">
           {panel === 'saves' && (
             <motion.div
               key="saves-drawer"
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 8 }}
-              transition={{ duration: 0.22 }}
-              className="w-full rounded-2xl bg-[#0a1019]/92 backdrop-blur-xl border border-slate-700/60 p-5 shadow-2xl space-y-3"
+              exit={{ opacity: 0, y: 6 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+              className="w-full rounded-md bg-[#141518]/94 backdrop-blur-md border border-[#EAE4D9]/12 p-6 shadow-[0_24px_54px_rgba(0,0,0,0.8)] space-y-4"
             >
-              <h3 className="text-sm font-semibold uppercase tracking-widest text-amber-400">
-                Case Save Slots
-              </h3>
-              {(['autosave', 'slot1', 'slot2', 'slot3'] as const).map((slotId) => {
-                const slot = saveSlots[slotId];
-                return (
-                  <button
-                    key={slotId}
-                    disabled={!slot}
-                    onClick={() => slot && loadFromSlot(slotId)}
-                    className={`w-full text-left p-3.5 rounded-xl border transition ${
-                      slot
-                        ? 'bg-slate-900/80 hover:bg-slate-800 border-slate-700/70 cursor-pointer'
-                        : 'bg-slate-950/40 border-slate-800/60 opacity-50 cursor-not-allowed'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between text-xs font-semibold">
-                      <span className="uppercase tracking-wider text-amber-300">
-                        {slotId === 'autosave' ? 'Auto-Save' : slotId.replace('slot', 'Slot ')}
-                      </span>
-                      <span className="text-slate-400">{slot ? `ACT ${slot.act}` : 'Empty'}</span>
-                    </div>
-                    {slot && (
-                      <>
-                        <div className="text-sm text-slate-100 mt-1 truncate">{slot.actTitle}</div>
-                        <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                          {slot.objectiveTitle} • {slot.savedAt}
-                        </div>
-                      </>
-                    )}
-                  </button>
-                );
-              })}
+              <div className="flex items-center justify-between border-b border-[#EAE4D9]/10 pb-3">
+                <h3 className="font-serif-noir text-base tracking-wide text-[#EAE4D9]">
+                  Case Files
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setPanel('none')}
+                  className="text-[#6E685F] hover:text-[#EAE4D9] transition-colors cursor-pointer"
+                  aria-label="Close Case Files"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {(['autosave', 'slot1', 'slot2', 'slot3'] as const).map((slotId) => {
+                  const slot = saveSlots[slotId];
+                  return (
+                    <button
+                      type="button"
+                      key={slotId}
+                      disabled={!slot}
+                      onClick={() => slot && loadFromSlot(slotId)}
+                      className={`w-full text-left px-4 py-3 rounded-sm border transition-colors ${
+                        slot
+                          ? 'bg-[#1C1D21]/85 hover:bg-[#23252A] border-[#EAE4D9]/10 hover:border-[#B8935A]/50 cursor-pointer'
+                          : 'bg-[#0E0F11]/55 border-[#EAE4D9]/6 opacity-45 cursor-not-allowed'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between font-mono-terminal text-[10px] uppercase tracking-[0.18em]">
+                        <span className="text-[#B8935A]">
+                          {slotId === 'autosave' ? 'Auto-Save' : slotId.replace('slot', 'File 0')}
+                        </span>
+                        <span className="text-[#A39B8F]">{slot ? `Act ${slot.act}` : 'Empty'}</span>
+                      </div>
+                      {slot && (
+                        <>
+                          <div className="font-serif-noir text-sm text-[#EAE4D9] mt-1 truncate">
+                            {slot.actTitle}
+                          </div>
+                          <div className="text-[11px] text-[#6E685F] truncate mt-0.5">
+                            {slot.objectiveTitle} · {slot.savedAt}
+                          </div>
+                        </>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </motion.div>
           )}
 
-          {panel === 'settings' && (
+          {panel === 'options' && (
             <motion.div
-              key="settings-drawer"
-              initial={{ opacity: 0, y: 12 }}
+              key="options-drawer"
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 8 }}
-              transition={{ duration: 0.22 }}
-              className="w-full rounded-2xl bg-[#0a1019]/92 backdrop-blur-xl border border-slate-700/60 p-5 shadow-2xl space-y-4"
+              exit={{ opacity: 0, y: 6 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+              className="w-full rounded-md bg-[#141518]/94 backdrop-blur-md border border-[#EAE4D9]/12 p-6 shadow-[0_24px_54px_rgba(0,0,0,0.8)] space-y-5"
             >
-              <div className="flex items-center justify-between border-b border-slate-800/90 pb-3">
-                <h3 className="text-sm font-semibold uppercase tracking-widest text-amber-400 flex items-center gap-2">
-                  <SlidersHorizontal className="w-4 h-4" />
-                  Workstation Preferences
+              <div className="flex items-center justify-between border-b border-[#EAE4D9]/10 pb-3">
+                <h3 className="font-serif-noir text-base tracking-wide text-[#EAE4D9]">
+                  Options
                 </h3>
-                {muted && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-rose-950/60 border border-rose-500/40 text-rose-300">
-                    Muted
-                  </span>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setPanel('none')}
+                  className="text-[#6E685F] hover:text-[#EAE4D9] transition-colors cursor-pointer"
+                  aria-label="Close Options"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
 
-              {/* Message Typing Speed */}
-              <div className="space-y-1.5">
-                <label className="text-xs text-slate-300 font-medium">Message Typing Speed</label>
-                <div className="grid grid-cols-3 gap-2">
+              {/* Message Pacing */}
+              <div className="space-y-2">
+                <div className="text-[11px] uppercase tracking-[0.2em] text-[#A39B8F]">
+                  Message Pacing
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
                   {(['realistic', 'fast', 'instant'] as const).map((spd) => (
                     <button
+                      type="button"
                       key={spd}
                       onClick={() => {
                         audioEngine.playSfx('click');
                         setTypingSpeed(spd);
                       }}
-                      className={`py-2 rounded-lg text-xs font-semibold capitalize border cursor-pointer transition ${
+                      className={`py-2 rounded-sm text-xs capitalize border cursor-pointer transition-colors ${
                         typingSpeed === spd
-                          ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                          : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
+                          ? 'bg-[#23252A] border-[#B8935A]/70 text-[#EAE4D9]'
+                          : 'bg-[#1C1D21]/60 border-[#EAE4D9]/10 text-[#6E685F] hover:text-[#A39B8F]'
                       }`}
                     >
                       {spd}
@@ -361,21 +363,25 @@ export const MainMenu: React.FC = () => {
                 </div>
               </div>
 
-              {/* Live Audio Mixer Sliders (Master, Music, Voice) */}
-              <div className="space-y-3 pt-1 border-t border-slate-800/80">
-                <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400">
-                  Audio Mixer
+              {/* Audio Mixer */}
+              <div className="space-y-3.5 pt-3 border-t border-[#EAE4D9]/10">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] uppercase tracking-[0.2em] text-[#A39B8F]">
+                    Audio Levels
+                  </span>
+                  {muted && (
+                    <span className="font-mono-terminal text-[10px] uppercase tracking-wider text-[#9B2C2C]">
+                      Muted
+                    </span>
+                  )}
                 </div>
                 {volumeChannels.map((ch) => {
                   const pct = Math.round((volumes[ch.key] ?? 0.8) * 100);
                   return (
-                    <div key={ch.key} className="space-y-1">
+                    <div key={ch.key} className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="flex items-center gap-2 text-slate-300">
-                          {ch.icon}
-                          {ch.label}
-                        </span>
-                        <span className="font-mono-terminal text-[11px] text-amber-300 font-semibold">
+                        <span className="text-[#EAE4D9]/85">{ch.label}</span>
+                        <span className="font-mono-terminal text-[11px] text-[#A39B8F]">
                           {pct}%
                         </span>
                       </div>
@@ -388,52 +394,48 @@ export const MainMenu: React.FC = () => {
                           audioEngine.unlock();
                           setVolume(ch.key, Number(e.target.value) / 100);
                         }}
-                        className="w-full h-1.5 rounded-lg appearance-none bg-slate-800 accent-amber-400 cursor-pointer"
+                        className="w-full noir-slider cursor-pointer"
                       />
                     </div>
                   );
                 })}
               </div>
 
-              {/* Visual & Accessibility Toggles */}
-              <div className="space-y-2.5 pt-2 border-t border-slate-800/80">
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-xs text-slate-300">
-                    <CloudRain className="w-4 h-4 text-teal-400" />
-                    Animated Midnight Rain FX
-                  </span>
+              {/* Atmosphere & Subtitles */}
+              <div className="space-y-3 pt-3 border-t border-[#EAE4D9]/10">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#EAE4D9]/85">Midnight Rain</span>
                   <button
+                    type="button"
                     onClick={() => {
                       audioEngine.playSfx('click');
                       setRainEnabled(!rainEnabled);
                     }}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition ${
+                    className={`px-3 py-1 rounded-sm font-mono-terminal text-[11px] uppercase tracking-wider border cursor-pointer transition-colors ${
                       rainEnabled
-                        ? 'bg-teal-500/25 text-teal-300 border-teal-400/50'
-                        : 'bg-slate-800 text-slate-400 border-slate-700'
+                        ? 'bg-[#23252A] border-[#B8935A]/60 text-[#EAE4D9]'
+                        : 'bg-[#141518] border-[#EAE4D9]/10 text-[#6E685F]'
                     }`}
                   >
-                    {rainEnabled ? 'ON' : 'OFF'}
+                    {rainEnabled ? 'On' : 'Off'}
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-xs text-slate-300">
-                    <Captions className="w-4 h-4 text-amber-400" />
-                    Live Call Transcripts & Subtitles
-                  </span>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#EAE4D9]/85">Call Subtitles</span>
                   <button
+                    type="button"
                     onClick={() => {
                       audioEngine.playSfx('click');
                       setSubtitlesEnabled(!subtitlesEnabled);
                     }}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition ${
+                    className={`px-3 py-1 rounded-sm font-mono-terminal text-[11px] uppercase tracking-wider border cursor-pointer transition-colors ${
                       subtitlesEnabled
-                        ? 'bg-amber-500/20 text-amber-200 border-amber-400/50'
-                        : 'bg-slate-800 text-slate-400 border-slate-700'
+                        ? 'bg-[#23252A] border-[#B8935A]/60 text-[#EAE4D9]'
+                        : 'bg-[#141518] border-[#EAE4D9]/10 text-[#6E685F]'
                     }`}
                   >
-                    {subtitlesEnabled ? 'ON' : 'OFF'}
+                    {subtitlesEnabled ? 'On' : 'Off'}
                   </button>
                 </div>
               </div>

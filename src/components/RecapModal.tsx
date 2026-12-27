@@ -5,12 +5,37 @@ import { RECAP_SLIDES } from '../data/recapData';
 import { useGameStore } from '../engine/store';
 import { audioEngine } from '../engine/audioEngine';
 
+const CHAPTER_LABELS = ['Episode I', 'Episode II', 'Episode III', 'Tonight'];
+
+const CHAPTER_THREADS: Record<string, string[]> = {
+  'recap-1': [
+    'Zoey Leonard vanished after a secluded party in Riverstone on Dec 23.',
+    'Unknown threatened Adam with one name from his past: Victoria.',
+    'DNA code 2X4L81 on a bloodied bicycle handlebar matched no one on file.',
+  ],
+  'recap-2': [
+    'Vault8 divides Riverstone into White Roses (witnesses) and Black Roses (the guilty).',
+    'Four hidden school magazines waited in Lily’s Elmwood Forest treehouse.',
+    'Kevin traced coordinates to a windowless house and was left in a coma.',
+  ],
+  'recap-3': [
+    'Valeria Alvarez hosted Vault8 and sent Zoey coordinates: 1.1 N, 52.2 W.',
+    'Adam’s wife Amanda left with their son Jim as old ADA secrets resurfaced.',
+    'An intruder calling himself “Max” stole Zoey’s bracelet and tracked its GPS.',
+  ],
+  'recap-4': [
+    'The GPS beacon leads straight inside Kyle’s hillside estate.',
+    'Lily stepped out of the treeline claiming she knows what happened to Zoey.',
+    'Episode 4 begins in the rain outside Kyle’s iron gates.',
+  ],
+};
+
 export const RecapModal: React.FC = () => {
   const { showRecap, setShowRecap, startNewGame, screen } = useGameStore();
   const [idx, setIdx] = useState(0);
   const [imgFailed, setImgFailed] = useState(false);
 
-  // Always reset to slide 0 whenever the recap modal opens
+  // Reset to chapter 1 whenever the recap dossier opens
   useEffect(() => {
     if (showRecap) {
       setIdx(0);
@@ -54,6 +79,7 @@ export const RecapModal: React.FC = () => {
   }, [showRecap, setShowRecap]);
 
   const slide = RECAP_SLIDES[idx] ?? RECAP_SLIDES[0];
+  const keyThreads = CHAPTER_THREADS[slide.id] ?? [];
 
   return (
     <AnimatePresence>
@@ -64,92 +90,139 @@ export const RecapModal: React.FC = () => {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22 }}
           onClick={() => setShowRecap(false)}
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-6"
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-label="Previously on An Elmwood Trail"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+            initial={{ opacity: 0, scale: 0.97, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 6 }}
+            exit={{ opacity: 0, scale: 0.98, y: 6 }}
             transition={{ duration: 0.24, ease: 'easeOut' }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-4xl rounded-2xl overflow-hidden bg-[#0a1018] border border-slate-700/70 shadow-2xl"
+            className="relative w-full max-w-4xl max-h-[90vh] rounded-sm overflow-hidden bg-[#141518] border border-[#EAE4D9]/15 shadow-[0_28px_80px_rgba(0,0,0,0.9)] flex flex-col"
           >
-            <button
-              type="button"
-              onClick={() => setShowRecap(false)}
-              className="absolute top-4 right-4 z-20 p-2 rounded-full bg-black/60 hover:bg-black/80 text-slate-200 cursor-pointer transition"
-              aria-label="Close Recap"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            {/* Top Editorial Chapter Strip */}
+            <div className="px-6 py-3 bg-[#101114] border-b border-[#EAE4D9]/12 flex items-center justify-between gap-4 shrink-0">
+              <div className="flex items-center gap-5 overflow-x-auto">
+                <span className="font-typewriter text-[10px] uppercase tracking-[0.26em] text-[#6E685F] shrink-0 hidden sm:inline">
+                  Previously on Elmwood
+                </span>
+                <div className="flex items-center gap-4">
+                  {RECAP_SLIDES.map((s, i) => {
+                    const active = i === idx;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          audioEngine.playSfx('click');
+                          setIdx(i);
+                        }}
+                        className={`pb-0.5 text-xs font-medium border-b transition cursor-pointer shrink-0 ${
+                          active
+                            ? 'border-[#B8935A] text-[#EAE4D9]'
+                            : 'border-transparent text-[#6E685F] hover:text-[#A39B8F]'
+                        }`}
+                      >
+                        {CHAPTER_LABELS[i] ?? `Part ${i + 1}`}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={slide.id}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.22, ease: 'easeOut' }}
+              <button
+                type="button"
+                onClick={() => setShowRecap(false)}
+                className="p-1.5 text-[#A39B8F] hover:text-[#EAE4D9] cursor-pointer transition shrink-0"
+                aria-label="Close Recap"
               >
-                <div className="relative h-72 w-full overflow-hidden bg-[#060a10]">
-                  {!imgFailed ? (
-                    <img
-                      src={slide.image}
-                      alt={slide.title}
-                      onError={() => setImgFailed(true)}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-[radial-gradient(ellipse_at_center,rgba(245,158,11,0.14),#060a10_75%)]" />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0a1018] via-[#0a1018]/35 to-transparent" />
-                  <div className="absolute bottom-5 left-8 right-8">
-                    <div className="text-[11px] font-bold uppercase tracking-[0.3em] text-amber-400">
-                      {slide.episode} • {slide.date}
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Story Plate & Narrative */}
+            <div className="flex-1 overflow-y-auto">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={slide.id}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.22, ease: 'easeOut' }}
+                >
+                  {/* Photographic Scene Plate */}
+                  <div className="relative h-60 sm:h-68 w-full overflow-hidden bg-[#0B0C0E]">
+                    {!imgFailed ? (
+                      <img
+                        src={slide.image}
+                        alt={slide.title}
+                        onError={() => setImgFailed(true)}
+                        className="w-full h-full object-cover opacity-85"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-[#111215]" />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#141518] via-[#141518]/45 to-black/25" />
+                    <div className="absolute bottom-5 left-6 right-6 sm:left-8 sm:right-8">
+                      <div className="font-typewriter text-[10px] uppercase tracking-[0.28em] text-[#B8935A]">
+                        {slide.episode} · {slide.date}
+                      </div>
+                      <h2 className="text-2xl sm:text-3xl font-serif-noir font-bold text-[#EAE4D9] mt-1.5 leading-snug">
+                        {slide.title}
+                      </h2>
                     </div>
-                    <h2 className="text-3xl font-serif-noir font-bold text-white mt-1 min-h-[2.25rem]">
-                      {slide.title}
-                    </h2>
                   </div>
-                </div>
 
-                <div className="p-8 space-y-3.5 min-h-[195px]">
-                  {slide.lines.map((line, i) => (
-                    <p key={i} className="text-slate-200/95 text-sm leading-relaxed">
-                      {line}
-                    </p>
-                  ))}
-                </div>
-              </motion.div>
-            </AnimatePresence>
+                  {/* Narrative Copy + Case Summary Note */}
+                  <div className="px-6 sm:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <div className="lg:col-span-8 space-y-3.5">
+                      {slide.lines.map((line, i) => (
+                        <p
+                          key={i}
+                          className="text-[#EAE4D9]/90 text-sm sm:text-[15px] leading-relaxed"
+                        >
+                          {line}
+                        </p>
+                      ))}
+                    </div>
 
-            <div className="px-8 py-4 bg-slate-950/70 border-t border-slate-800 flex items-center justify-between gap-4">
+                    {keyThreads.length > 0 && (
+                      <aside className="lg:col-span-4 paper-surface rounded-sm border border-[#1F1B18]/20 p-4 space-y-2.5">
+                        <div className="font-typewriter text-[10px] uppercase tracking-[0.2em] text-[#9B2C2C] border-b border-[#1F1B18]/15 pb-1.5">
+                          Case File Summary
+                        </div>
+                        <ul className="space-y-2">
+                          {keyThreads.map((note, i) => (
+                            <li
+                              key={i}
+                              className="text-[11px] text-[#1F1B18] leading-relaxed pl-2.5 border-l border-[#9A7843]/60"
+                            >
+                              {note}
+                            </li>
+                          ))}
+                        </ul>
+                      </aside>
+                    )}
+                  </div>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+
+            {/* Quiet Editorial Footer */}
+            <div className="px-6 sm:px-8 py-4 bg-[#101114] border-t border-[#EAE4D9]/12 flex items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2">
-                  {RECAP_SLIDES.map((s, i) => (
-                    <button
-                      type="button"
-                      key={s.id}
-                      onClick={() => {
-                        audioEngine.playSfx('click');
-                        setIdx(i);
-                      }}
-                      aria-label={`Slide ${i + 1}: ${s.title}`}
-                      className={`h-2 rounded-full transition-all cursor-pointer ${
-                        i === idx ? 'w-8 bg-amber-400' : 'w-2 bg-slate-700 hover:bg-slate-500'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <span className="hidden sm:inline text-[10px] uppercase tracking-widest text-slate-500">
-                  ← / → Navigate • Esc Close
+                <span className="font-typewriter text-[10px] uppercase tracking-[0.22em] text-[#6E685F]">
+                  Chapter 0{idx + 1} / 0{RECAP_SLIDES.length}
+                </span>
+                <span className="hidden sm:inline text-[11px] text-[#6E685F]">
+                  · Arrow keys to turn pages
                 </span>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   disabled={idx === 0}
@@ -157,10 +230,10 @@ export const RecapModal: React.FC = () => {
                     audioEngine.playSfx('click');
                     setIdx((n) => Math.max(0, n - 1));
                   }}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed text-xs font-semibold text-slate-100 cursor-pointer transition"
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-sm bg-[#1C1D21] hover:bg-[#23252A] border border-[#EAE4D9]/12 disabled:opacity-35 disabled:cursor-not-allowed text-xs font-medium text-[#EAE4D9] cursor-pointer transition"
                 >
-                  <ChevronLeft className="w-4 h-4" />
-                  Previous
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Previous</span>
                 </button>
 
                 {idx < RECAP_SLIDES.length - 1 ? (
@@ -170,10 +243,10 @@ export const RecapModal: React.FC = () => {
                       audioEngine.playSfx('click');
                       setIdx((n) => Math.min(RECAP_SLIDES.length - 1, n + 1));
                     }}
-                    className="flex items-center gap-1.5 px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-xs font-bold text-slate-950 cursor-pointer transition"
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[#23252A] hover:bg-[#B8935A]/20 border border-[#B8935A]/55 text-xs font-medium text-[#EAE4D9] cursor-pointer transition"
                   >
-                    Next
-                    <ChevronRight className="w-4 h-4" />
+                    <span>Next Chapter</span>
+                    <ChevronRight className="w-3.5 h-3.5 text-[#B8935A]" />
                   </button>
                 ) : (
                   <button
@@ -182,9 +255,9 @@ export const RecapModal: React.FC = () => {
                       setShowRecap(false);
                       if (screen === 'menu') startNewGame();
                     }}
-                    className="px-5 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 text-xs font-bold text-white cursor-pointer transition"
+                    className="px-5 py-2 rounded-sm bg-[#7F1D1D] hover:bg-[#9B2C2C] border border-[#EAE4D9]/18 text-xs font-medium tracking-wide text-[#EAE4D9] cursor-pointer transition"
                   >
-                    Enter Episode 4
+                    {screen === 'menu' ? 'Begin Episode 4' : 'Return to Case'}
                   </button>
                 )}
               </div>
@@ -195,4 +268,3 @@ export const RecapModal: React.FC = () => {
     </AnimatePresence>
   );
 };
-
