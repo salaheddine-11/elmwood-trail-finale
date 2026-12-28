@@ -3,7 +3,12 @@ import { AVAILABLE_ASSET_SET } from '../generated/assetManifest';
 
 export type CinematicVideoKey =
   | 'main_menu_loop'
+  | 'desk_hub_loop'
   | 'prologue_drive'
+  | 'prologue_gates'
+  | 'scene_boathouse'
+  | 'scene_ada_flashback'
+  | 'scene_harbor_pump'
   | 'harbor_breach'
   | 'epilogue_dawn'
   | 'ending_dark_truth'

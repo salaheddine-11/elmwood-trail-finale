@@ -14,6 +14,7 @@ import { INTERACTIVE_SCENES } from '../data/scenesData';
 import { useGameStore } from '../engine/store';
 import { audioEngine, SfxType } from '../engine/audioEngine';
 import { SceneHotspot } from '../engine/types';
+import { CinematicMedia, CinematicVideoKey } from './CinematicMedia';
 
 interface FlashlightMote {
   id: number;
@@ -100,8 +101,6 @@ export const SceneExplorer: React.FC = () => {
   const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
   const [selectedHotspot, setSelectedHotspot] = useState<SceneHotspot | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
-  const [lockedImgFailed, setLockedImgFailed] = useState(false);
 
   const unlockedScenes = INTERACTIVE_SCENES.filter(
     (sc) => !sc.unlockedByFlag || Boolean(flags[sc.unlockedByFlag])
@@ -110,7 +109,6 @@ export const SceneExplorer: React.FC = () => {
     unlockedScenes.find((sc) => sc.id === activeSceneId) ?? unlockedScenes[0] ?? null;
 
   useEffect(() => {
-    setImgFailed(false);
     setSelectedHotspot(null);
   }, [currentScene?.id]);
 
@@ -119,17 +117,14 @@ export const SceneExplorer: React.FC = () => {
     const firstScene = INTERACTIVE_SCENES[0];
     return (
       <div className="relative w-full h-full flex items-center justify-center bg-[#0B0C0E] overflow-hidden noir-film-grain text-[#EAE4D9]">
-        {!lockedImgFailed ? (
-          <img
-            src="./assets/images/scenes/kyle_mansion.jpg"
-            alt="North Ridge Estate Gates"
-            onError={() => setLockedImgFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover scale-105 filter brightness-[0.42] saturate-[0.82] select-none"
-            draggable={false}
-          />
-        ) : (
-          <div className="absolute inset-0 bg-[#12100E]" />
-        )}
+        <CinematicMedia
+          videoKey="prologue_gates"
+          posterSrc="./assets/images/scenes/kyle_mansion.jpg"
+          alt="North Ridge Estate Gates"
+          className="absolute inset-0 w-full h-full overflow-hidden select-none bg-[#12100E]"
+          imgClassName="scale-105 filter brightness-[0.42] saturate-[0.82]"
+          videoClassName="scale-105 filter brightness-[0.42] saturate-[0.82]"
+        />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0B0C0E] via-[#0B0C0E]/55 to-[#0B0C0E]/75" />
         <div className="absolute inset-0 noir-vignette" />
 
@@ -210,24 +205,14 @@ export const SceneExplorer: React.FC = () => {
           currentScene.flashlightMode ? 'cursor-crosshair' : 'cursor-default'
         }`}
       >
-        {!imgFailed ? (
-          <img
-            src={currentScene.image}
-            alt={currentScene.title}
-            onError={() => setImgFailed(true)}
-            className="w-full h-full object-cover select-none"
-            draggable={false}
-          />
-        ) : (
-          <div className="w-full h-full bg-[#12100E] flex items-center justify-center">
-            <div className="text-center space-y-2 opacity-50">
-              <MapPin className="w-8 h-8 text-[#B8935A] mx-auto" />
-              <div className="text-xs font-mono-terminal uppercase tracking-[0.26em] text-[#A39B8F]">
-                {currentScene.location}
-              </div>
-            </div>
-          </div>
-        )}
+        <CinematicMedia
+          videoKey={currentScene.id as CinematicVideoKey}
+          posterSrc={currentScene.image}
+          alt={currentScene.title}
+          className="w-full h-full relative overflow-hidden select-none bg-[#12100E]"
+          imgClassName="object-cover"
+          videoClassName="object-cover"
+        />
 
         {/* Subtle Atmospheric Breath & Depth Layer (warm lamp breath in ADA memory, cool mist depth outdoors) */}
         {isFlashback ? (

@@ -20,6 +20,7 @@ import { INTERACTIVE_SCENES } from '../data/scenesData';
 import { AUDIO_RECORDINGS } from '../data/callsData';
 import { ZOEY_GALLERY_PHOTOS, ZOEY_NOTES } from '../data/zoeyPhoneData';
 import { ActiveView, WorkspaceTab } from '../engine/types';
+import { CinematicMedia } from './CinematicMedia';
 
 function resolveObjectiveView(targetTab: WorkspaceTab): ActiveView {
   if (targetTab === 'workstation' || targetTab === 'phones') return 'adam_phone';
@@ -65,7 +66,7 @@ export const DeskHub: React.FC = () => {
     getCurrentObjective,
   } = useGameStore();
 
-  const [deskArtFailed, setDeskArtFailed] = useState(false);
+  const [deskArtFailed] = useState(false);
 
   const actInfo = ACT_TITLES[currentAct] ?? ACT_TITLES[1];
   const objective = getCurrentObjective();
@@ -177,15 +178,15 @@ export const DeskHub: React.FC = () => {
 
   return (
     <div className="relative w-full h-full overflow-hidden desk-wood-bg select-none noir-film-grain flex flex-col">
-      {/* Photorealistic dark walnut detective desk artwork */}
+      {/* Photorealistic dark walnut detective desk artwork or optional living Veo loop */}
       {!deskArtFailed && (
-        <img
-          src="./assets/images/scenes/detective_desk.jpg"
+        <CinematicMedia
+          videoKey="desk_hub_loop"
+          posterSrc="./assets/images/scenes/detective_desk.jpg"
           alt=""
-          aria-hidden="true"
-          onError={() => setDeskArtFailed(true)}
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-90 pointer-events-none"
-          draggable={false}
+          className="absolute inset-0 w-full h-full overflow-hidden opacity-90 pointer-events-none select-none"
+          imgClassName="object-center"
+          videoClassName="object-center"
         />
       )}
 

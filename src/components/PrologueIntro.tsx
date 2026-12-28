@@ -28,7 +28,6 @@ export const PrologueIntro: React.FC = () => {
   const [callState, setCallState] = useState<'ringing' | 'active' | 'ended'>('ringing');
   const [callElapsed, setCallElapsed] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState<PrologueChoice | undefined>(undefined);
-  const [mansionImgFailed, setMansionImgFailed] = useState(false);
   const [lilyImgFailed, setLilyImgFailed] = useState(false);
 
   const fallbackTimerRef = useRef<number | null>(null);
@@ -235,17 +234,9 @@ export const PrologueIntro: React.FC = () => {
   };
 
   const isInsideCar = beat === 1 || beat === 2;
-  const activeBgKey = isInsideCar
-    ? 'car_windshield'
-    : !mansionImgFailed
-      ? 'kyle_mansion'
-      : 'fallback';
+  const activeBgKey = isInsideCar ? 'car_windshield' : 'kyle_mansion';
   const activeBgSrc =
-    activeBgKey === 'car_windshield'
-      ? CAR_WINDSHIELD_IMG
-      : activeBgKey === 'kyle_mansion'
-        ? KYLE_MANSION_IMG
-        : null;
+    activeBgKey === 'car_windshield' ? CAR_WINDSHIELD_IMG : KYLE_MANSION_IMG;
 
   return (
     <div
@@ -277,12 +268,13 @@ export const PrologueIntro: React.FC = () => {
                   videoClassName="object-center"
                 />
               ) : (
-                <img
-                  src={activeBgSrc}
+                <CinematicMedia
+                  videoKey="prologue_gates"
+                  posterSrc={KYLE_MANSION_IMG}
                   alt="Kyle’s Estate Gates in the Midnight Rain"
-                  onError={() => setMansionImgFailed(true)}
-                  className="w-full h-full object-cover object-center ken-burns-drift"
-                  draggable={false}
+                  className="w-full h-full relative overflow-hidden"
+                  imgClassName={`object-center ${hasCinematicVideo('prologue_gates') ? '' : 'ken-burns-drift'}`}
+                  videoClassName="object-center"
                 />
               )}
             </motion.div>

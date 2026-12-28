@@ -1,101 +1,114 @@
-# Cinematic Video & Keyframe Production Guide
+# Master Animation & Video Production Guide (All 14 Scenes)
 
 `An Elmwood Trail: Episode 4 — Shadows of Riverstone` automatically detects and plays bundled `.mp4` (H.264) or `.webm` videos dropped into `public/assets/videos/` — **no code edits required**.
 
-Whenever you upload one or more of the clips below into `public/assets/videos/` and push/tag a release, `scripts/build-asset-manifest.mjs` bundles them directly into the offline Windows `.exe`, and `<CinematicMedia>` smoothly crossfades from the matching high-res painting into the living video loop.
+Every single one of the **14 scenes** below (10 Main Story + 4 Cama DLC) has its own live `<CinematicMedia>` video slot. Drop any `.mp4` with the exact target filename into `public/assets/videos/` on GitHub, push/tag a release, and the offline Windows `.exe` automatically crossfades from the matching painting into the living animation!
+
+### Recommended Google Flow / Veo 3 Export Settings
+- **Mode:** Image-to-Video (upload the exact Start Frame listed below)
+- **Aspect Ratio:** `16:9` · **Length:** `5–8 seconds` · **Resolution:** `720p` (`1280×720`, ~3–6 MB per `.mp4`)
+- **Audio:** Videos play muted in-game (`muted`) so the real-time Lyria 4 soundtrack, voiced calls, parallax rain, distant thunder, and Cama purr audio handle all sound cleanly!
 
 ---
 
-## Start-Frame Mood & Style Audit (Read Before Generating Videos!)
+## PART 1 — 10 SOLID HAND-INKED IMAGES (Ready to Animate in Google Flow Right Now!)
 
-The game's signature art style is **hand-inked Pacific Northwest graphic-novel noir** (crisp dark ink outlines, moody watercolor/gouache washes, dark slate-blue rain, warm tungsten/amber highlights — as seen in `main_menu.jpg`, `kyle_mansion.jpg`, `boathouse.jpg`, `harbor_pump.jpg`, and all 4 Cama DLC scenes).
+These 10 paintings are already 100% cohesive in the game's signature **hand-inked Pacific Northwest graphic-novel noir** style — upload them directly to Google Flow as Start Frames!
 
-### Ready for Veo 3 Right Now (100% Consistent Hand-Inked Noir Style)
-1. `public/assets/images/scenes/main_menu.jpg` -> `main_menu_loop.mp4`
-2. `public/assets/images/dlc/dlc_apartment.jpg` -> `dlc_apartment_loop.mp4`
-3. `public/assets/images/dlc/dlc_rooftops.jpg` -> `dlc_rooftops_loop.mp4`
-4. `public/assets/images/dlc/dlc_harbor_alley.jpg` -> `dlc_alley_loop.mp4`
-5. `public/assets/images/dlc/dlc_couple_reunion.jpg` -> `dlc_reunion_loop.mp4`
-
-### Remake First in Nano Banana 3 (Currently Clash With the Game's Hand-Inked Style)
-Upload `public/assets/images/scenes/main_menu.jpg` (or `kyle_mansion.jpg` / `harbor_pump.jpg`) as a **style reference** in Google Flow / Nano Banana 3 (`16:9`) so these match the exact hand-inked graphic-novel look BEFORE turning them into Veo 3 videos:
-
-- **Remake 1 — `public/assets/images/scenes/car_windshield_gates.jpg`** *(currently a live-action DSLR photo)*
-  - **Style Reference:** `kyle_mansion.jpg`
-  - **Prompt:** `Hand-inked graphic novel noir illustration matching the EXACT bold ink outlines, moody watercolor-gouache wash, dark slate-blue rain, and warm amber lighting of the reference image. First-person midnight view from inside a detective's dark sedan parked in pouring Pacific Northwest rain, looking through a rain-streaked windshield and silhouetted wiper blades toward shadowy wrought-iron estate gates and towering pine trees lit by warm twin headlight beams; dark silhouetted steering wheel and warm amber glowing analog dashboard gauges at the bottom. Zero photorealistic photography, zero text, zero neon.`
-
-- **Remake 2 — `public/assets/images/scenes/bulkhead_door.jpg`** *(currently a 3D CGI render)*
-  - **Style Reference:** `harbor_pump.jpg`
-  - **Prompt:** `Hand-inked graphic novel noir illustration matching the EXACT dark ink linework, weathered watercolor textures, crimson warning cage lamps, misty blue-slate shadows, and gritty industrial atmosphere of the reference image. Inside a flooded subterranean concrete harbor pump chamber facing a massive corroded riveted steel watertight bulkhead door with a heavy wheel valve and weathered metal lock panel beside it, dripping pipes overhead, a dim warm tungsten cage bulb and faint crimson industrial warning lamps reflecting across dark rippling floodwater and low mist. Zero 3D CGI look, zero text, zero numbers, zero neon.`
-
-- **Remake 3 — `public/assets/images/scenes/ending_dark_truth.jpg`** *(currently a live-action photo with a 1940s fedora)*
-  - **Style Reference:** `main_menu.jpg`
-  - **Prompt:** `Hand-inked graphic novel noir illustration matching the EXACT bold ink outlines, moody watercolor-gouache wash, and dark slate-blue Pacific Northwest rain atmosphere of the reference image. Cold blue-hour wooden harbor pier in Riverstone after a midnight storm: a lone bareheaded detective (NO hat, NO fedora) with rain-damp dark hair in a weathered dark trenchcoat seen from behind standing by wet timber pilings overlooking misty black harbor water, distant muted crimson police taillights shimmering faintly along the foggy shoreline road. Melancholic detective graphic-novel finale, zero live-action photo look, zero text, zero neon.`
-
-- **Optional Polish — `public/assets/images/scenes/epilogue_dawn.jpg`** *(matches ink style, just slightly too bright/storybook)*
-  - **Style Reference:** `main_menu.jpg`
-  - **Prompt:** `Hand-inked graphic novel noir illustration matching the EXACT crisp black ink linework and moody atmospheric watercolor wash of the reference image, now at early clearing dawn after a violent storm. Riverstone harbor and wooden fishing piers emerging from heavy silver-blue morning mist as low dramatic storm clouds part over the pine ridge to reveal a restrained, cinematic streak of warm muted amber-gold sunrise reflecting across wet dark dock planks and calm bay water, distant lighthouse quiet on the rocky point. Grounded moody neo-noir dawn (not bright pastel cartoon), zero text.`
-
----
-
-## Recommended Veo 3 Image-to-Video Clips (16:9 · 5–8s · Muted Ambient Motion)
-
-In **Google Flow / Gemini Veo 3**, upload the **Start Frame** already in this repository so the video matches the exact lighting and art style of the game with zero visual seam!
-
-### 1. Main Menu Living Harbor (`public/assets/videos/main_menu_loop.mp4`)
+### 1. Main Menu — Rainy Riverstone Harbor
 - **Start Frame:** `public/assets/images/scenes/main_menu.jpg`
-- **Motion Prompt:**
-  > Subtle seamless cinematic loop of this rainy midnight Pacific Northwest harbor. Fine rain streaks drift steadily through warm streetlight glow, the distant lighthouse beam slowly sweeps across low fog over the bay, dark harbor water gently ripples around the wooden fishing piers, and the lone warm amber apartment window flickers softly. Locked static tripod camera, zero camera pan, atmospheric film noir realism, no people walking past, no text.
+- **Target Video Filename:** `public/assets/videos/main_menu_loop.mp4`
+- **Animation Script (Veo 3):**
+  > Subtle seamless cinematic loop of this hand-inked rainy midnight Pacific Northwest harbor. Fine rain streaks fall steadily through the warm streetlight glow, the distant lighthouse beam slowly sweeps across low fog over the bay, dark harbor water gently ripples around the wooden fishing piers, and the lone warm amber apartment window flickers softly. Locked static tripod camera, preserve the exact hand-inked graphic-novel art style, zero camera pan, no people, no text.
 
-### 2. Prologue Inside Adam's Car (`public/assets/videos/prologue_drive.mp4`)
-- **Start Frame:** `public/assets/images/scenes/car_windshield_gates.jpg`
-- **Motion Prompt:**
-  > Moody first-person midnight cinema shot from inside a parked sedan in pouring Pacific Northwest rain. Heavy raindrops run down the windshield glass while the wiper blades sweep slowly back and forth every few seconds, momentarily clearing the view of the shadowy wrought-iron mansion gates and swaying pine boughs illuminated by warm headlights. Subtle dashboard amber gauge glow, static camera inside car, atmospheric film noir thriller, no text.
+### 2. Detective's Desk Hub — Midnight Walnut Office
+- **Start Frame:** `public/assets/images/scenes/detective_desk.jpg`
+- **Target Video Filename:** `public/assets/videos/desk_hub_loop.mp4`
+- **Animation Script (Veo 3):**
+  > Subtle atmospheric overhead loop of this dark walnut detective desk at midnight. Raindrops slowly trickle down the dark rain-streaked glass windowpane in the upper right corner, the warm antique brass lamp light from the upper left gently breathes and shimmers softly across the leather blotter grain, and tiny faint dust motes drift lazily in the warm light cone. Completely locked overhead tripod camera, zero camera movement, no hands or objects appearing, no text.
 
-### 3. Act IV Climax — Pier 4 Bulkhead (`public/assets/videos/harbor_breach.mp4`)
-- **Start Frame:** `public/assets/images/scenes/bulkhead_door.jpg`
-- **Motion Prompt:**
-  > Tense atmospheric film noir loop inside a flooded underground concrete harbor pump station. Dark water drips steadily from rusted overhead pipes into shallow rippling black floodwater below, thin cold mist drifts slowly across the massive corroded riveted steel bulkhead door, and the single warm caged tungsten bulb overhead sways almost imperceptibly casting subtle shifting shadows. Locked tripod camera, grounded thriller realism, no text.
+### 3. Prologue (Beats 3–4) & Locked Estate — Kyle's Mansion Gates
+- **Start Frame:** `public/assets/images/scenes/kyle_mansion.jpg`
+- **Target Video Filename:** `public/assets/videos/prologue_gates.mp4`
+- **Animation Script (Veo 3):**
+  > Atmospheric hand-inked noir loop outside these wrought-iron hillside mansion gates in pouring midnight rain. Heavy rain streaks slash diagonally through the sedan's warm twin headlight beams, puddles ripple and splash gently across the wet stone driveway, wet pine branches sway faintly in the night wind, and mist drifts slowly past the glowing amber mansion windows. Locked static tripod camera, preserve the exact hand-inked graphic-novel style, no text.
 
-### 4. True Dawn Epilogue (`public/assets/videos/epilogue_dawn.mp4`)
-- **Start Frame:** `public/assets/images/scenes/epilogue_dawn.jpg`
-- **Motion Prompt:**
-  > Peaceful cinematic dawn over Riverstone harbor after a long storm. Soft pale golden morning mist drifts slowly across calm bay water, faint clouds part gently along the pine ridge horizon, and warm dawn light shimmers softly on wet dock planks. Slow serene static camera, grounded film photography, no text.
+### 4. Act I Field Scene — Kyle's Lakeside Boathouse
+- **Start Frame:** `public/assets/images/scenes/boathouse.jpg`
+- **Target Video Filename:** `public/assets/videos/scene_boathouse.mp4`
+- **Animation Script (Veo 3):**
+  > Tense atmospheric hand-inked noir loop inside this dark lakeside wooden boathouse at midnight. Rain pours steadily past the open boathouse doors into dark rippling lake water sloshing softly under the wet wooden dock planks, water drips from the timber rafters, pale moonlight shafts catch faint mist drifting around the tarp-covered wrecked sedan, and the canvas tarp edge stirs imperceptibly in the draft. Locked static tripod camera, preserve the exact hand-inked graphic-novel style, no text.
 
-### 5. Alternate Dark Truth Ending (`public/assets/videos/ending_dark_truth.mp4`)
-- **Start Frame:** `public/assets/images/scenes/ending_dark_truth.jpg`
-- **Motion Prompt:**
-  > Melancholic blue-hour Pacific Northwest pier after midnight rain. Thin sea fog drifts slowly across dark rippling bay water while distant muted crimson police cruiser taillights pulse faintly along the far shore, and the lone detective's dark trenchcoat hem stirs gently in the harbor breeze. Locked static cinema camera, grounded noir realism, no text.
+### 5. Act II Field Scene — 2012 ADA Office Flashback
+- **Start Frame:** `public/assets/images/scenes/ada_flashback.jpg`
+- **Target Video Filename:** `public/assets/videos/scene_ada_flashback.mp4`
+- **Animation Script (Veo 3):**
+  > Moody nostalgic hand-inked noir loop inside this late-night 2012 detective office overlooking the rainy harbor. Thin curls of warm cigarette smoke drift slowly upward from the ashtray beside the typewriter, rain streams heavily down the tall industrial windows while harbor pier lights shimmer across wet glass, faint steam rises from the coffee mug, and the green banker lamp casts a steady warm pool over the papers. Locked static tripod camera, preserve the exact hand-inked graphic-novel style, no text.
 
----
+### 6. Act IV Field Scene — Riverstone Harbor Pump Station
+- **Start Frame:** `public/assets/images/scenes/harbor_pump.jpg`
+- **Target Video Filename:** `public/assets/videos/scene_harbor_pump.mp4`
+- **Animation Script (Veo 3):**
+  > Eerie suspenseful hand-inked noir loop inside this cavernous flooded concrete harbor pump station. Water streams down from cracked high windows and rusted iron pipes into dark reflective puddles on the concrete floor, thick low mist swirls slowly across the rusted turbines around the detective's steady flashlight beam, and the dim red industrial cage lamps glow and pulse faintly against damp concrete pillars. Locked static tripod camera, preserve the exact hand-inked graphic-novel style, no text.
 
-## Part 2: Bonus DLC — *The Midnight Whisker* (Starring Cama)
-
-Upload each matching DLC start frame from `public/assets/images/dlc/` into **Google Flow / Gemini Veo 3** (16:9 · 5–8s · Muted Ambient Motion) and drop the exported `.mp4` files straight into `public/assets/videos/`.
-
-### 6. Midnight Attic Apartment (`public/assets/videos/dlc_apartment_loop.mp4`)
+### 7. Bonus DLC Scene 1 — Rainy Attic Apartment (Cama's Home)
 - **Start Frame:** `public/assets/images/dlc/dlc_apartment.jpg`
-- **Motion Prompt:**
-  > Cozy atmospheric film noir interior loop of this midnight attic apartment overlooking rainy Riverstone harbor. Raindrops trickle steadily down the tall wooden-mullion window glass while distant harbor lights shimmer across dark misty water outside, delicate wisps of warm steam curl lazily up from the two ceramic mugs beside the unwrapped dark chocolate bar, the potted fern fronds shift almost imperceptibly, and the antique brass desk lamp casts a steady soft golden glow across the walnut table and the wax-sealed envelope by the door. Locked static tripod camera, zero camera pan, grounded painterly Pacific Northwest noir realism, no text.
+- **Target Video Filename:** `public/assets/videos/dlc_apartment_loop.mp4`
+- **Animation Script (Veo 3):**
+  > Cozy atmospheric hand-inked noir loop inside this midnight attic apartment overlooking rainy Riverstone harbor. Raindrops trickle steadily down the tall wooden windowpanes while distant harbor lights shimmer softly through wet glass, delicate wisps of steam rise gently from the two ceramic mugs beside the gold-foil dark chocolate bar, and the warm brass desk lamp casts a soft living glow over the potted Love Fern and the wax-sealed envelope by the door. Locked static tripod camera, preserve the exact hand-inked graphic-novel style, no people, no text.
 
-### 7. Rain-Slicked Harbor Rooftops (`public/assets/videos/dlc_rooftops_loop.mp4`)
+### 8. Bonus DLC Scene 2 — Moonlit Rooftops (Cama on the Ledge)
 - **Start Frame:** `public/assets/images/dlc/dlc_rooftops.jpg`
-- **Motion Prompt:**
-  > Tense atmospheric cat's-eye-level midnight cinema loop across glistening wet slate rooftops overlooking misty Riverstone harbor. Soft silver rain streaks fall steadily through cool night air, splashes ripple on the wet stone cornice ledge, thin chimney smoke drifts across the distant pines while the far lighthouse beam slowly sweeps across the foggy bay, and the sleek black cat on the foreground ledge breathes subtly with a slow twitch of its pointed ear tips and tail tip as it watches the misty fire escape below. Locked static cinema camera, zero camera shake, grounded Pacific Northwest film noir realism, no text.
+- **Target Video Filename:** `public/assets/videos/dlc_rooftops_loop.mp4`
+- **Animation Script (Veo 3):**
+  > Atmospheric hand-inked noir loop from this wet slate rooftop ledge overlooking misty Riverstone harbor at midnight. The sleek black cat with pointed ears crouches alertly as its ears twitch slightly, its tail tip sways subtly, and rain beads shimmer along the roof tiles; below, soft rain falls through warm streetlamp pools, chimney smoke drifts slowly upward, and the distant lighthouse beam sweeps smoothly across the misty bay. Locked static tripod camera, preserve the exact hand-inked graphic-novel style, no text.
 
-### 8. Roastery Back Alley & Transom Window (`public/assets/videos/dlc_alley_loop.mp4`)
+### 9. Bonus DLC Scene 3 — Harbor Roastery Back Alley
 - **Start Frame:** `public/assets/images/dlc/dlc_harbor_alley.jpg`
-- **Motion Prompt:**
-  > Moody midnight Pacific Northwest cobblestone alley loop behind an old brick harbor roastery. Soft rain falls diagonally through muted slate-blue air, rippling inside amber-lit puddles on the wet cobblestones, pale warm steam curls steadily upward from the iron street grate, thin rain water trickles from the rusted downspout, and the warm tungsten lantern light inside the ajar basement transom window flickers ever so softly over the antique brass lockbox and dark tins on the workbench. Locked static tripod camera, grounded film noir thriller realism, no text.
+- **Target Video Filename:** `public/assets/videos/dlc_alley_loop.mp4`
+- **Animation Script (Veo 3):**
+  > Atmospheric hand-inked noir loop in this rain-slicked cobblestone harbor alley at midnight. Warm steam curls steadily up from the iron street grate into fine falling rain, rainwater streams out of the rusted downspout into shimmering cobblestone puddles reflecting the warm amber glow pouring from the propped basement transom window, and harbor fog drifts softly past distant ship cranes in the background. Locked static tripod camera, preserve the exact hand-inked graphic-novel style, no text.
 
-### 9. Attic Balcony Reunion (`public/assets/videos/dlc_reunion_loop.mp4`)
+### 10. Bonus DLC Scene 4 — Midnight Balcony Reunion (Cama on the Rail)
 - **Start Frame:** `public/assets/images/dlc/dlc_couple_reunion.jpg`
-- **Motion Prompt:**
-  > Warm heartwarming midnight cinema loop on a sheltered wooden attic balcony overlooking calm misty Riverstone harbor just after the rain. Gentle warm steam rises slowly from the two ceramic mugs beside the dark chocolate squares, potted fern, and gleaming silver keepsake locket, the hanging antique brass lantern sways almost imperceptibly in the soft post-rain harbor breeze, calm bay water reflects distant golden pier lights through drifting mist, and the sleek black cat sitting proudly on the wooden railing gives a slow contented blink with a gentle sway of its tail tip. Locked static tripod camera, tender grounded film noir realism, no text.
+- **Target Video Filename:** `public/assets/videos/dlc_reunion_loop.mp4`
+- **Animation Script (Veo 3):**
+  > Heartwarming peaceful hand-inked noir loop on this sheltered wooden attic balcony overlooking calm misty Riverstone harbor after the rain. Gentle warm lantern light flickers softly above the gleaming silver locket, potted fern, and dark chocolate squares while delicate steam rises from both mugs, misty bay water shimmers quietly below, and the sleek black cat on the wooden rail blinks slowly with relaxed contented poise as its tail tip curls gently. Locked static tripod camera, preserve the exact hand-inked graphic-novel style, no text.
 
 ---
 
-## Technical Tips for Small, Crisp Offline `.exe` Bundles
-- **Resolution:** `1280×720` (720p) at `24 fps` keeps each 6–8s H.264 `.mp4` around **3–6 MB**, so the 5 Main Story videos add ~20–25 MB (or ~35–45 MB for all 9 Main Story + Bonus DLC clips) while looking razor-sharp behind the game's UI and rain overlay.
-- **Audio:** Videos play muted (`muted`) because the game's real-time Lyria 4 soundtrack, voiced calls, and dynamic indoor/outdoor rain soundscape handle all audio cleanly!
+## PART 2 — 4 START FRAMES TO REMAKE IN HAND-INKED NOIR FIRST, THEN ANIMATE!
 
+The 3 images below (`car_windshield_gates.jpg`, `bulkhead_door.jpg`, `ending_dark_truth.jpg`) currently clash because they were live-action photos / 3D CGI instead of hand-inked graphic-novel noir, and `epilogue_dawn.jpg` is a bit bright/storybook. **Remake them in Nano Banana 3 (`16:9`) using the Style Reference first**, replace the `.jpg` in `public/assets/images/scenes/`, and then run the Veo 3 Animation Script right below each one!
+
+### 11. Prologue (Beats 1–2) — Inside Adam's Sedan at Kyle's Gates
+- **Target Image:** `public/assets/images/scenes/car_windshield_gates.jpg`
+- **Nano Banana 3 Remake Prompt** *(upload `kyle_mansion.jpg` as style reference)*:
+  > Hand-inked graphic novel noir illustration matching the EXACT bold ink outlines, moody watercolor-gouache wash, dark slate-blue rain, and warm amber lighting of the reference image. First-person midnight view from inside a detective's dark sedan parked in pouring Pacific Northwest rain, looking through a rain-streaked windshield and silhouetted wiper blades toward shadowy wrought-iron estate gates and towering pine trees lit by warm twin headlight beams; dark silhouetted steering wheel and warm amber glowing analog dashboard gauges at the bottom. Zero photorealistic photography, zero text, zero neon.
+- **Target Video Filename:** `public/assets/videos/prologue_drive.mp4`
+- **Animation Script (Veo 3):**
+  > Moody first-person hand-inked noir loop from inside this parked sedan in pouring midnight rain. Heavy raindrops streak down the windshield glass while the wiper blades sweep slowly back and forth every few seconds, momentarily clearing the view of the shadowy wrought-iron estate gates and swaying pine boughs lit by warm headlights. Subtle steady amber dashboard gauge glow, locked static camera inside car, preserve the exact hand-inked graphic-novel style, no text.
+
+### 12. Act IV Climax Modal — Sublevel B Steel Bulkhead Door (1012)
+- **Target Image:** `public/assets/images/scenes/bulkhead_door.jpg`
+- **Nano Banana 3 Remake Prompt** *(upload `harbor_pump.jpg` as style reference)*:
+  > Hand-inked graphic novel noir illustration matching the EXACT dark ink linework, weathered watercolor textures, crimson warning cage lamps, misty blue-slate shadows, and gritty industrial atmosphere of the reference image. Inside a flooded subterranean concrete harbor pump chamber facing a massive corroded riveted steel watertight bulkhead door with a heavy wheel valve and weathered metal lock panel beside it, dripping pipes overhead, a dim warm tungsten cage bulb and faint crimson industrial warning lamps reflecting across dark rippling floodwater and low mist. Zero 3D CGI look, zero text, zero numbers, zero neon.
+- **Target Video Filename:** `public/assets/videos/harbor_breach.mp4`
+- **Animation Script (Veo 3):**
+  > Tense atmospheric hand-inked noir loop inside this flooded subterranean pump chamber. Dark water drips steadily from overhead rusted pipes into shallow rippling black floodwater below, thin cold mist drifts slowly across the massive corroded riveted steel bulkhead door, and the single warm caged tungsten bulb overhead sways almost imperceptibly casting subtle shifting shadows. Locked static tripod camera, preserve the exact hand-inked graphic-novel style, no text.
+
+### 13. Alternate Endings — Cold Blue-Hour Pier (*Ashes of Vault8* / *Black Rose*)
+- **Target Image:** `public/assets/images/scenes/ending_dark_truth.jpg`
+- **Nano Banana 3 Remake Prompt** *(upload `main_menu.jpg` as style reference)*:
+  > Hand-inked graphic novel noir illustration matching the EXACT bold ink outlines, moody watercolor-gouache wash, and dark slate-blue Pacific Northwest rain atmosphere of the reference image. Cold blue-hour wooden harbor pier in Riverstone after a midnight storm: a lone bareheaded detective (NO hat, NO fedora) with rain-damp dark hair in a weathered dark trenchcoat seen from behind standing by wet timber pilings overlooking misty black harbor water, distant muted crimson police taillights shimmering faintly along the foggy shoreline road. Melancholic detective graphic-novel finale, zero live-action photo look, zero text, zero neon.
+- **Target Video Filename:** `public/assets/videos/ending_dark_truth.mp4`
+- **Animation Script (Veo 3):**
+  > Melancholic hand-inked noir loop on this wet wooden pier at cold blue hour after a storm. Thin sea fog drifts slowly across dark rippling bay water while distant muted crimson police taillights pulse faintly along the foggy shoreline road, fine drizzle glints softly in the mist, and the lone bareheaded detective's dark trenchcoat hem stirs gently in the harbor breeze. Locked static tripod camera, preserve the exact hand-inked graphic-novel style, no text.
+
+### 14. True Dawn Ending — Riverstone Clearing After the Storm *(Optional Moodier Remake)*
+- **Target Image:** `public/assets/images/scenes/epilogue_dawn.jpg`
+- **Optional Moodier Nano Banana 3 Prompt** *(upload `main_menu.jpg` as style reference)*:
+  > Hand-inked graphic novel noir illustration matching the EXACT crisp black ink linework and moody atmospheric watercolor wash of the reference image, now at early clearing dawn after a violent storm. Riverstone harbor and wooden fishing piers emerging from heavy silver-blue morning mist as low dramatic storm clouds part over the pine ridge to reveal a restrained, cinematic streak of warm muted amber-gold sunrise reflecting across wet dark dock planks and calm bay water, distant lighthouse quiet on the rocky point. Grounded moody neo-noir dawn (not bright pastel cartoon), zero text.
+- **Target Video Filename:** `public/assets/videos/epilogue_dawn.mp4`
+- **Animation Script (Veo 3):**
+  > Peaceful cinematic hand-inked noir dawn loop over Riverstone harbor after a long storm. Soft silver-gold morning mist drifts slowly across calm reflective bay water, low storm clouds part gently along the forested pine ridge horizon, and warm dawn light shimmers softly across wet wooden piers and quiet fishing boats. Locked static tripod camera, preserve the exact hand-inked graphic-novel style, no text.
