@@ -30,6 +30,8 @@ export const MainMenu: React.FC = () => {
     setVolume,
     muted,
     toggleMute,
+    dlcCompleted,
+    enterDlcCama,
   } = useGameStore();
 
   const [panel, setPanel] = useState<'none' | 'saves' | 'options'>('none');
@@ -60,10 +62,10 @@ export const MainMenu: React.FC = () => {
   ];
 
   const menuLinkClass =
-    'group relative flex items-baseline justify-between w-full text-left py-2.5 pl-4 -ml-4 border-l-2 border-transparent hover:border-[#B8935A] text-[#A39B8F] hover:text-[#EAE4D9] transition-all duration-200 cursor-pointer';
+    'group relative flex items-baseline justify-between gap-4 w-full text-left py-2 pl-4 -ml-4 border-l-2 border-transparent hover:border-[#B8935A] text-[#A39B8F] hover:text-[#EAE4D9] transition-all duration-200 cursor-pointer';
 
   const primaryMenuLinkClass =
-    'group relative flex items-baseline justify-between w-full text-left py-2.5 pl-4 -ml-4 border-l-2 border-[#B8935A]/80 hover:border-[#EAE4D9] text-[#EAE4D9] transition-all duration-200 cursor-pointer';
+    'group relative flex items-baseline justify-between gap-4 w-full text-left py-2 pl-4 -ml-4 border-l-2 border-[#B8935A]/80 hover:border-[#EAE4D9] text-[#EAE4D9] transition-all duration-200 cursor-pointer';
 
   return (
     <div className="relative w-full h-full overflow-hidden flex items-center justify-between px-12 md:px-20 py-12 bg-[#0B0C0E] noir-film-grain">
@@ -132,7 +134,7 @@ export const MainMenu: React.FC = () => {
         </div>
 
         {/* Title Block + Editorial Menu */}
-        <div className="space-y-10 my-auto">
+        <div className="space-y-8 my-auto">
           <div className="space-y-3">
             <p className="text-[11px] uppercase tracking-[0.34em] text-[#B8935A] font-medium">
               An Elmwood Trail · Episode IV
@@ -149,7 +151,7 @@ export const MainMenu: React.FC = () => {
           </div>
 
           {/* Borderless Editorial Menu Links */}
-          <nav className="flex flex-col max-w-xs space-y-0.5" aria-label="Main Menu">
+          <nav className="flex flex-col max-w-[395px] space-y-0.5" aria-label="Main Menu">
             {canContinue && (
               <button
                 type="button"
@@ -163,7 +165,7 @@ export const MainMenu: React.FC = () => {
                   Continue Investigation
                 </span>
                 {saveSlots.autosave && (
-                  <span className="font-mono-terminal text-[10px] uppercase tracking-[0.2em] text-[#B8935A]">
+                  <span className="font-mono-terminal text-[10px] uppercase tracking-[0.2em] text-[#B8935A] shrink-0">
                     Act {saveSlots.autosave.act}
                   </span>
                 )}
@@ -179,10 +181,27 @@ export const MainMenu: React.FC = () => {
                 New Investigation
               </span>
               {!canContinue && (
-                <span className="font-mono-terminal text-[10px] uppercase tracking-[0.2em] text-[#B8935A]">
+                <span className="font-mono-terminal text-[10px] uppercase tracking-[0.2em] text-[#B8935A] shrink-0">
                   Begin
                 </span>
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                audioEngine.unlock();
+                audioEngine.playSfx('click');
+                enterDlcCama();
+              }}
+              className={menuLinkClass}
+            >
+              <span className="font-serif-noir text-[17px] tracking-wide text-[#EAE4D9]/92 group-hover:text-[#EAE4D9] group-hover:translate-x-1 transition-transform">
+                Bonus Case: The Midnight Whisker
+              </span>
+              <span className="font-mono-terminal text-[10px] uppercase tracking-[0.2em] text-[#B8935A] shrink-0">
+                {dlcCompleted ? 'COMPLETED' : 'CAMA DLC'}
+              </span>
             </button>
 
             <button

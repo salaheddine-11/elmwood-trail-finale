@@ -37,6 +37,33 @@ In **Google Flow / Gemini Veo 3**, upload the **Start Frame** already in this re
 
 ---
 
+## Part 2: Bonus DLC — *The Midnight Whisker* (Starring Cama)
+
+Upload each matching DLC start frame from `public/assets/images/dlc/` into **Google Flow / Gemini Veo 3** (16:9 · 5–8s · Muted Ambient Motion) and drop the exported `.mp4` files straight into `public/assets/videos/`.
+
+### 6. Midnight Attic Apartment (`public/assets/videos/dlc_apartment_loop.mp4`)
+- **Start Frame:** `public/assets/images/dlc/dlc_apartment.jpg`
+- **Motion Prompt:**
+  > Cozy atmospheric film noir interior loop of this midnight attic apartment overlooking rainy Riverstone harbor. Raindrops trickle steadily down the tall wooden-mullion window glass while distant harbor lights shimmer across dark misty water outside, delicate wisps of warm steam curl lazily up from the two ceramic mugs beside the unwrapped dark chocolate bar, the potted fern fronds shift almost imperceptibly, and the antique brass desk lamp casts a steady soft golden glow across the walnut table and the wax-sealed envelope by the door. Locked static tripod camera, zero camera pan, grounded painterly Pacific Northwest noir realism, no text.
+
+### 7. Rain-Slicked Harbor Rooftops (`public/assets/videos/dlc_rooftops_loop.mp4`)
+- **Start Frame:** `public/assets/images/dlc/dlc_rooftops.jpg`
+- **Motion Prompt:**
+  > Tense atmospheric cat's-eye-level midnight cinema loop across glistening wet slate rooftops overlooking misty Riverstone harbor. Soft silver rain streaks fall steadily through cool night air, splashes ripple on the wet stone cornice ledge, thin chimney smoke drifts across the distant pines while the far lighthouse beam slowly sweeps across the foggy bay, and the sleek black cat on the foreground ledge breathes subtly with a slow twitch of its pointed ear tips and tail tip as it watches the misty fire escape below. Locked static cinema camera, zero camera shake, grounded Pacific Northwest film noir realism, no text.
+
+### 8. Roastery Back Alley & Transom Window (`public/assets/videos/dlc_alley_loop.mp4`)
+- **Start Frame:** `public/assets/images/dlc/dlc_harbor_alley.jpg`
+- **Motion Prompt:**
+  > Moody midnight Pacific Northwest cobblestone alley loop behind an old brick harbor roastery. Soft rain falls diagonally through muted slate-blue air, rippling inside amber-lit puddles on the wet cobblestones, pale warm steam curls steadily upward from the iron street grate, thin rain water trickles from the rusted downspout, and the warm tungsten lantern light inside the ajar basement transom window flickers ever so softly over the antique brass lockbox and dark tins on the workbench. Locked static tripod camera, grounded film noir thriller realism, no text.
+
+### 9. Attic Balcony Reunion (`public/assets/videos/dlc_reunion_loop.mp4`)
+- **Start Frame:** `public/assets/images/dlc/dlc_couple_reunion.jpg`
+- **Motion Prompt:**
+  > Warm heartwarming midnight cinema loop on a sheltered wooden attic balcony overlooking calm misty Riverstone harbor just after the rain. Gentle warm steam rises slowly from the two ceramic mugs beside the dark chocolate squares, potted fern, and gleaming silver keepsake locket, the hanging antique brass lantern sways almost imperceptibly in the soft post-rain harbor breeze, calm bay water reflects distant golden pier lights through drifting mist, and the sleek black cat sitting proudly on the wooden railing gives a slow contented blink with a gentle sway of its tail tip. Locked static tripod camera, tender grounded film noir realism, no text.
+
+---
+
 ## Technical Tips for Small, Crisp Offline `.exe` Bundles
-- **Resolution:** `1280×720` (720p) at `24 fps` keeps each 6–8s H.264 `.mp4` around **3–6 MB**, so all 5 videos add only ~20–25 MB total while looking razor-sharp behind the game's UI and rain overlay.
+- **Resolution:** `1280×720` (720p) at `24 fps` keeps each 6–8s H.264 `.mp4` around **3–6 MB**, so the 5 Main Story videos add ~20–25 MB (or ~35–45 MB for all 9 Main Story + Bonus DLC clips) while looking razor-sharp behind the game's UI and rain overlay.
 - **Audio:** Videos play muted (`muted`) because the game's real-time Lyria 4 soundtrack, voiced calls, and dynamic indoor/outdoor rain soundscape handle all audio cleanly!
+

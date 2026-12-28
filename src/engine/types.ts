@@ -1,4 +1,4 @@
-export type GameScreen = 'menu' | 'playing' | 'ending';
+export type GameScreen = 'menu' | 'playing' | 'ending' | 'dlc_cama';
 
 export type ActiveView =
   | 'prologue'
@@ -299,6 +299,7 @@ export interface SerializedGameState {
   unlockedEndings: EndingId[];
   activeEnding: EndingId | null;
   playtimeSeconds: number;
+  dlcCompleted?: boolean;
 }
 
 declare global {

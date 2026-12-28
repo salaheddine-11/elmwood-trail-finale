@@ -406,3 +406,118 @@ input[type='range'].noir-slider::-moz-range-thumb {
     inset 0 0 0 1px rgba(82, 68, 48, 0.28);
 }
 
+/* ========================================================================= */
+/* v3.0 Grounded-Noir Feline Night-Sense & Cozy Atmospheric Helpers          */
+/* Strictly matte obsidian / warm sepia-gold / antique brass — ZERO NEON     */
+/* ========================================================================= */
+
+/* Heightened feline nocturnal contrast + warm sepia-gold tapetum vignette rim */
+.scent-sense-active {
+  position: relative;
+  filter: contrast(1.13) brightness(1.07) sepia(0.24) saturate(1.06);
+  transition: filter 420ms ease-out;
+}
+
+.scent-sense-active::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  background: radial-gradient(
+    ellipse 76% 72% at 50% 50%,
+    rgba(214, 182, 122, 0.03) 0%,
+    transparent 52%,
+    rgba(164, 128, 72, 0.14) 82%,
+    rgba(92, 68, 34, 0.30) 100%
+  );
+  box-shadow:
+    inset 0 0 88px rgba(11, 12, 14, 0.64),
+    inset 0 0 0 1px rgba(184, 147, 90, 0.28);
+}
+
+/* Soft slow floating golden-amber olfactory trail drift */
+@keyframes scentWispDrift {
+  0% {
+    transform: translate3d(0px, 6px, 0) scale(0.94);
+    opacity: 0;
+  }
+  22% {
+    transform: translate3d(8px, -4px, 0) scale(1);
+    opacity: 0.56;
+  }
+  58% {
+    transform: translate3d(-7px, -18px, 0) scale(1.05);
+    opacity: 0.42;
+  }
+  84% {
+    transform: translate3d(5px, -28px, 0) scale(0.98);
+    opacity: 0.22;
+  }
+  100% {
+    transform: translate3d(1px, -36px, 0) scale(0.92);
+    opacity: 0;
+  }
+}
+
+.scent-wisp {
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(218, 182, 118, 0.36) 0%,
+    rgba(184, 147, 90, 0.16) 44%,
+    transparent 74%
+  );
+  filter: blur(5px);
+  animation: scentWispDrift 6.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Gentle warm candle/tungsten lamp breathing glow for attic & balcony reunion */
+@keyframes cozyLampPulse {
+  0%,
+  100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+  48% {
+    opacity: 0.98;
+    transform: scale(1.03);
+  }
+  72% {
+    opacity: 0.86;
+    transform: scale(1.012);
+  }
+}
+
+.cozy-lamp-pulse {
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(218, 178, 114, 0.18) 0%,
+    rgba(184, 147, 90, 0.08) 46%,
+    transparent 74%
+  );
+  animation: cozyLampPulse 5.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Subtle warm floating dust-mote glimmer caught in halogen flashlight cone */
+@keyframes flashlightMoteFloat {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  33% {
+    transform: translate3d(7px, -10px, 0);
+  }
+  66% {
+    transform: translate3d(-6px, -18px, 0);
+  }
+}
+
+.flashlight-mote {
+  pointer-events: none;
+  animation: flashlightMoteFloat 11s ease-in-out infinite alternate;
+  will-change: transform;
+}

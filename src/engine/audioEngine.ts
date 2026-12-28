@@ -2,15 +2,16 @@ import { AudioVolumes, MusicMood } from './types';
 import { AVAILABLE_ASSET_SET } from '../generated/assetManifest';
 
 /**
- * Studio-Grade Hybrid Noir Audio Engine (v2.1):
+ * Studio-Grade Hybrid Noir Audio Engine (v3.0):
  * - Guards against redundant same-mood restarts (switching views never restarts music!)
  * - Smooth 1-second music crossfading between Lyria 4 48kHz stereo tracks
- * - Automatic music & rain ducking whenever a voiced phone call plays
+ * - Automatic music, rain & purr ducking whenever a voiced phone call plays
  * - Real HTMLAudioElement playback timing & click-to-scrub seeking for Audio Forensics Lab
- * - View-aware procedural rain soundscape (stereo pink/brown bed + droplet patina + rare distant thunder)
+ * - View-aware procedural rain soundscape (stereo pink/brown bed + droplet patina + distant thunder)
  *   with smooth 'outdoor' (~2200Hz) <-> 'indoor' (~550Hz muffled windowpane) <-> 'off' transitions
  * - Grounded tactile physical foley SFX (paper, folder, twine, pin, vibrate, send, tape_click, uv_toggle, deadbolt, car_wiper)
- *   plus 100% backwards-compatible legacy SFX keys, ringtone, DTMF, and bandpass tuner feedback
+ * - Cama DLC feline & atmospheric foley (cat_meow, cat_mrrp, paw_step, foil_crinkle, collar_bell, thunder_distant)
+ *   plus continuous 26Hz+52Hz breathing cat purr synthesizer via setCatPurr(active)
  */
 
 export type RainAmbienceMode = 'off' | 'outdoor' | 'indoor';
@@ -36,7 +37,14 @@ export type SfxType =
   | 'tape_click'
   | 'uv_toggle'
   | 'deadbolt'
-  | 'car_wiper';
+  | 'car_wiper'
+  // Feline & Pacific Northwest atmospheric foley (v3.0)
+  | 'cat_meow'
+  | 'cat_mrrp'
+  | 'paw_step'
+  | 'foil_crinkle'
+  | 'collar_bell'
+  | 'thunder_distant';
 
 const MUSIC_FILE_MAP: Record<MusicMood, string[]> = {
   menu: ['./assets/audio/music/riverstone_rain.mp3'],
@@ -89,6 +97,15 @@ class NoirAudioEngine {
   private rainMode: RainAmbienceMode = 'outdoor';
   private dropletTimer: number | null = null;
   private thunderTimer: number | null = null;
+  private lastThunderAt = 0;
+
+  // Continuous 26Hz + 52Hz breathing cat purr synthesizer graph
+  private purrDesired = false;
+  private purrActive = false;
+  private purrBusGain: GainNode | null = null;
+  private purrStopTimer: number | null = null;
+  private purrNodes: AudioNode[] = [];
+  private purrStoppables: AudioScheduledSourceNode[] = [];
 
   // Cached procedural noise buffers for zero-GC organic foley
   private whiteNoiseBuffer: AudioBuffer | null = null;
@@ -117,6 +134,9 @@ class NoirAudioEngine {
       if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
       }
+      if (this.purrDesired && !this.purrActive) {
+        this.startCatPurrGraph();
+      }
       return;
     }
     try {
@@ -139,6 +159,9 @@ class NoirAudioEngine {
       const targetMood = this.currentMood;
       this.currentMood = '' as MusicMood; // force initial start
       this.setMood(targetMood);
+      if (this.purrDesired) {
+        this.startCatPurrGraph();
+      }
     } catch {
       // Headless or restricted audio environment
     }
@@ -170,6 +193,228 @@ class NoirAudioEngine {
 
   public getRainAmbienceMode(): RainAmbienceMode {
     return this.rainMode;
+  }
+
+  public isCatPurrActive(): boolean {
+    return this.purrDesired;
+  }
+
+  /**
+   * Continuous soothing cat purr synthesizer:
+   * - Warm 26Hz fundamental + 52Hz & 78Hz chest/throat overtones (audible on laptop speakers & headphones)
+   * - Subtle bandpassed vocal-cord breath flutter modulated at 26Hz
+   * - Organic ~2.2s inhale/exhale breathing envelope + gentle lowpass ceiling
+   * - Automatically respects mute, master/sfx volume, and voice call ducking
+   */
+  public setCatPurr(active: boolean): void {
+    this.purrDesired = active;
+    if (!active) {
+      this.stopCatPurrGraph();
+      return;
+    }
+    if (!this.initialized) {
+      this.unlock();
+      return;
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    if (this.purrActive && this.purrBusGain && this.ctx) {
+      if (this.purrStopTimer !== null) {
+        window.clearTimeout(this.purrStopTimer);
+        this.purrStopTimer = null;
+      }
+      this.updatePurrBusGain(0.24);
+      return;
+    }
+    this.startCatPurrGraph();
+  }
+
+  private updatePurrBusGain(timeConstant = 0.25) {
+    if (!this.ctx || !this.purrBusGain || !this.purrActive) return;
+    const target = this.purrDesired && !this.muted
+      ? 0.22 * (this.voiceDuckFactor < 0.99 ? 0.3 : 1.0)
+      : 0.0001;
+    this.purrBusGain.gain.setTargetAtTime(target, this.ctx.currentTime, timeConstant);
+  }
+
+  private startCatPurrGraph() {
+    if (!this.ctx || !this.sfxGain) return;
+    if (this.purrStopTimer !== null) {
+      window.clearTimeout(this.purrStopTimer);
+      this.purrStopTimer = null;
+    }
+    if (this.purrActive) {
+      this.teardownPurrNodesImmediate();
+    }
+
+    const now = this.ctx.currentTime;
+    const nodes: AudioNode[] = [];
+    const stoppables: AudioScheduledSourceNode[] = [];
+
+    // Master purr bus routed into sfxGain so mute & sfxVolume apply automatically
+    const busGain = this.ctx.createGain();
+    busGain.gain.setValueAtTime(0.0001, now);
+    busGain.connect(this.sfxGain);
+    nodes.push(busGain);
+
+    // Warm lowpass filter shaping the purr into a velvety chest rumble
+    const warmLp = this.ctx.createBiquadFilter();
+    warmLp.type = 'lowpass';
+    warmLp.frequency.setValueAtTime(225, now);
+    warmLp.Q.value = 0.72;
+
+    // Breathing gain envelope modulated smoothly over a ~2.2s inhale/exhale cycle
+    const breathGain = this.ctx.createGain();
+    breathGain.gain.setValueAtTime(0.66, now);
+
+    // 26Hz rhythmic amplitude flutter gate
+    const flutterGain = this.ctx.createGain();
+    flutterGain.gain.setValueAtTime(0.72, now);
+
+    flutterGain.connect(warmLp);
+    warmLp.connect(breathGain);
+    breathGain.connect(busGain);
+    nodes.push(warmLp, breathGain, flutterGain);
+
+    // Carrier 1: 26Hz warm fundamental chest rumble
+    const osc26 = this.ctx.createOscillator();
+    osc26.type = 'triangle';
+    osc26.frequency.setValueAtTime(26, now);
+    const g26 = this.ctx.createGain();
+    g26.gain.value = 0.56;
+    osc26.connect(g26);
+    g26.connect(flutterGain);
+    osc26.start(now);
+    nodes.push(osc26, g26);
+    stoppables.push(osc26);
+
+    // Carrier 2: 52Hz warm octave body (critical for soothing warmth on laptop speakers)
+    const osc52 = this.ctx.createOscillator();
+    osc52.type = 'sine';
+    osc52.frequency.setValueAtTime(52, now);
+    const g52 = this.ctx.createGain();
+    g52.gain.value = 0.34;
+    osc52.connect(g52);
+    g52.connect(flutterGain);
+    osc52.start(now);
+    nodes.push(osc52, g52);
+    stoppables.push(osc52);
+
+    // Carrier 3: subtle 78Hz throat overtone
+    const osc78 = this.ctx.createOscillator();
+    osc78.type = 'sine';
+    osc78.frequency.setValueAtTime(78, now);
+    const g78 = this.ctx.createGain();
+    g78.gain.value = 0.12;
+    osc78.connect(g78);
+    g78.connect(flutterGain);
+    osc78.start(now);
+    nodes.push(osc78, g78);
+    stoppables.push(osc78);
+
+    // Soft velvety breath texture layered from cached pink noise
+    if (this.pinkNoiseBuffer) {
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = this.pinkNoiseBuffer;
+      noise.loop = true;
+
+      const noiseBp = this.ctx.createBiquadFilter();
+      noiseBp.type = 'bandpass';
+      noiseBp.frequency.value = 165;
+      noiseBp.Q.value = 1.4;
+
+      const noiseGain = this.ctx.createGain();
+      noiseGain.gain.value = 0.22;
+
+      noise.connect(noiseBp);
+      noiseBp.connect(noiseGain);
+      noiseGain.connect(flutterGain);
+      noise.start(now);
+      nodes.push(noise, noiseBp, noiseGain);
+      stoppables.push(noise);
+    }
+
+    // 26Hz organic purr flutter LFO modulating amplitude gently
+    const flutterLfo = this.ctx.createOscillator();
+    flutterLfo.type = 'sine';
+    flutterLfo.frequency.setValueAtTime(26, now);
+    const flutterDepth = this.ctx.createGain();
+    flutterDepth.gain.value = 0.24;
+    flutterLfo.connect(flutterDepth);
+    flutterDepth.connect(flutterGain.gain);
+    flutterLfo.start(now);
+    nodes.push(flutterLfo, flutterDepth);
+    stoppables.push(flutterLfo);
+
+    // ~2.2s breathing inhale/exhale cycle (1 / 2.2s ≈ 0.4545 Hz)
+    const breathLfo = this.ctx.createOscillator();
+    breathLfo.type = 'sine';
+    breathLfo.frequency.setValueAtTime(1 / 2.2, now);
+
+    const breathAmpDepth = this.ctx.createGain();
+    breathAmpDepth.gain.value = 0.30;
+    breathLfo.connect(breathAmpDepth);
+    breathAmpDepth.connect(breathGain.gain);
+
+    // Subtle filter breath openness on inhale vs soft exhale
+    const breathFilterDepth = this.ctx.createGain();
+    breathFilterDepth.gain.value = 44;
+    breathLfo.connect(breathFilterDepth);
+    breathFilterDepth.connect(warmLp.frequency);
+
+    breathLfo.start(now);
+    nodes.push(breathLfo, breathAmpDepth, breathFilterDepth);
+    stoppables.push(breathLfo);
+
+    this.purrBusGain = busGain;
+    this.purrNodes = nodes;
+    this.purrStoppables = stoppables;
+    this.purrActive = true;
+    this.updatePurrBusGain(0.35);
+  }
+
+  private teardownPurrNodesImmediate() {
+    for (const src of this.purrStoppables) {
+      try {
+        src.stop();
+      } catch {
+        // already stopped
+      }
+    }
+    for (const node of this.purrNodes) {
+      try {
+        node.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    this.purrStoppables = [];
+    this.purrNodes = [];
+    this.purrBusGain = null;
+    this.purrActive = false;
+  }
+
+  private stopCatPurrGraph() {
+    if (this.purrStopTimer !== null) {
+      window.clearTimeout(this.purrStopTimer);
+      this.purrStopTimer = null;
+    }
+    if (!this.purrActive) return;
+
+    if (this.ctx && this.purrBusGain) {
+      const now = this.ctx.currentTime;
+      this.purrBusGain.gain.cancelScheduledValues(now);
+      this.purrBusGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      this.purrStopTimer = window.setTimeout(() => {
+        this.purrStopTimer = null;
+        if (!this.purrDesired) {
+          this.teardownPurrNodesImmediate();
+        }
+      }, 320);
+    } else {
+      this.teardownPurrNodesImmediate();
+    }
   }
 
   private targetMusicVolume(): number {
@@ -217,6 +462,7 @@ class NoirAudioEngine {
       this.sfxGain.gain.setTargetAtTime(this.volumes.sfx, this.ctx.currentTime, 0.05);
     }
     this.updateRainAmbience(0.22);
+    this.updatePurrBusGain(0.18);
     if (this.htmlMusic) {
       this.htmlMusic.volume = this.targetMusicVolume();
     }
@@ -425,6 +671,10 @@ class NoirAudioEngine {
     ) {
       return;
     }
+
+    const nowMs = Date.now();
+    if (nowMs - this.lastThunderAt < 14000) return;
+    this.lastThunderAt = nowMs;
 
     const now = this.ctx.currentTime;
     const totalDur = 3.6 + Math.random() * 1.4;
@@ -1220,6 +1470,342 @@ class NoirAudioEngine {
     });
   }
 
+  private playCatMeowFoley(now: number) {
+    if (!this.ctx || !this.sfxGain) return;
+    // Organic soft melodic feline vocalization: formant-swept dual triangle/sine with gentle vibrato
+    const jitter = 0.96 + Math.random() * 0.08;
+    const dur = 0.54;
+
+    const fund = this.ctx.createOscillator();
+    fund.type = 'triangle';
+    fund.frequency.setValueAtTime(495 * jitter, now);
+    fund.frequency.exponentialRampToValueAtTime(695 * jitter, now + 0.13);
+    fund.frequency.exponentialRampToValueAtTime(650 * jitter, now + 0.25);
+    fund.frequency.exponentialRampToValueAtTime(430 * jitter, now + dur);
+
+    const overtone = this.ctx.createOscillator();
+    overtone.type = 'sine';
+    overtone.frequency.setValueAtTime(990 * jitter, now);
+    overtone.frequency.exponentialRampToValueAtTime(1390 * jitter, now + 0.13);
+    overtone.frequency.exponentialRampToValueAtTime(1300 * jitter, now + 0.25);
+    overtone.frequency.exponentialRampToValueAtTime(860 * jitter, now + dur);
+
+    // Subtle organic vocal vibrato (~5.6Hz)
+    const vib = this.ctx.createOscillator();
+    vib.type = 'sine';
+    vib.frequency.setValueAtTime(5.6, now);
+    const vibDepth = this.ctx.createGain();
+    vibDepth.gain.setValueAtTime(2, now);
+    vibDepth.gain.linearRampToValueAtTime(9.5, now + 0.18);
+    vibDepth.gain.linearRampToValueAtTime(3.5, now + dur);
+    vib.connect(vibDepth);
+    vibDepth.connect(fund.frequency);
+
+    const mix = this.ctx.createGain();
+    mix.gain.value = 1;
+    const gFund = this.ctx.createGain();
+    gFund.gain.value = 0.72;
+    const gOver = this.ctx.createGain();
+    gOver.gain.value = 0.24;
+
+    fund.connect(gFund);
+    overtone.connect(gOver);
+    gFund.connect(mix);
+    gOver.connect(mix);
+
+    // Formant 1 ("m-e-a-o-w" vowel sweep)
+    const f1 = this.ctx.createBiquadFilter();
+    f1.type = 'bandpass';
+    f1.Q.value = 2.1;
+    f1.frequency.setValueAtTime(760, now);
+    f1.frequency.exponentialRampToValueAtTime(1120, now + 0.16);
+    f1.frequency.exponentialRampToValueAtTime(680, now + dur);
+
+    // Formant 2 (warm upper harmonic vowel shape)
+    const f2 = this.ctx.createBiquadFilter();
+    f2.type = 'bandpass';
+    f2.Q.value = 2.8;
+    f2.frequency.setValueAtTime(1680, now);
+    f2.frequency.exponentialRampToValueAtTime(2150, now + 0.16);
+    f2.frequency.exponentialRampToValueAtTime(1280, now + dur);
+
+    const f1Gain = this.ctx.createGain();
+    f1Gain.gain.value = 0.76;
+    const f2Gain = this.ctx.createGain();
+    f2Gain.gain.value = 0.34;
+
+    // Gentle lowpass warmth ceiling so it is never shrill or harsh
+    const warmCeiling = this.ctx.createBiquadFilter();
+    warmCeiling.type = 'lowpass';
+    warmCeiling.frequency.value = 2500;
+    warmCeiling.Q.value = 0.6;
+
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.145, now + 0.065);
+    env.gain.linearRampToValueAtTime(0.125, now + 0.27);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    mix.connect(f1);
+    mix.connect(f2);
+    f1.connect(f1Gain);
+    f2.connect(f2Gain);
+    f1Gain.connect(warmCeiling);
+    f2Gain.connect(warmCeiling);
+    warmCeiling.connect(env);
+    env.connect(this.sfxGain);
+
+    fund.start(now);
+    overtone.start(now);
+    vib.start(now);
+    fund.stop(now + dur + 0.02);
+    overtone.stop(now + dur + 0.02);
+    vib.stop(now + dur + 0.02);
+
+    // Soft breathy onset whisper
+    this.spawnNoiseBurst({
+      kind: 'pink',
+      startTime: now,
+      duration: 0.09,
+      attack: 0.02,
+      gain: 0.036,
+      filterType: 'bandpass',
+      freqStart: 1200,
+      freqEnd: 1700,
+      q: 2.2,
+    });
+  }
+
+  private playCatMrrpFoley(now: number) {
+    if (!this.ctx || !this.sfxGain) return;
+    // Playful short rising feline trill/chirp ("mrrp!") when Cama spots a clue
+    const jitter = 0.96 + Math.random() * 0.08;
+    const dur = 0.24;
+
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(355 * jitter, now);
+    osc.frequency.exponentialRampToValueAtTime(510 * jitter, now + 0.11);
+    osc.frequency.exponentialRampToValueAtTime(790 * jitter, now + 0.20);
+    osc.frequency.exponentialRampToValueAtTime(725 * jitter, now + dur);
+
+    // Rapid soft 28Hz feline purr-trill modulation on the opening "mrr-"
+    const trillLfo = this.ctx.createOscillator();
+    trillLfo.type = 'sine';
+    trillLfo.frequency.setValueAtTime(28, now);
+
+    const trillFreqDepth = this.ctx.createGain();
+    trillFreqDepth.gain.setValueAtTime(34, now);
+    trillFreqDepth.gain.exponentialRampToValueAtTime(2.5, now + 0.15);
+    trillLfo.connect(trillFreqDepth);
+    trillFreqDepth.connect(osc.frequency);
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1150, now);
+    lp.frequency.exponentialRampToValueAtTime(2350, now + 0.18);
+    lp.Q.value = 1.2;
+
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.115, now + 0.032);
+    env.gain.linearRampToValueAtTime(0.135, now + 0.17);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    osc.connect(lp);
+    lp.connect(env);
+    env.connect(this.sfxGain);
+
+    osc.start(now);
+    trillLfo.start(now);
+    osc.stop(now + dur + 0.02);
+    trillLfo.stop(now + dur + 0.02);
+
+    // Tiny airy chirp puff at the rising tail
+    this.spawnNoiseBurst({
+      kind: 'pink',
+      startTime: now + 0.09,
+      duration: 0.08,
+      attack: 0.015,
+      gain: 0.032,
+      filterType: 'bandpass',
+      freqStart: 1550,
+      freqEnd: 2400,
+      q: 2.4,
+    });
+  }
+
+  private playPawStepFoley(now: number) {
+    // Ultra-soft velvety muted thump on wood/slate tiles
+    const jitter = 0.92 + Math.random() * 0.16;
+    this.spawnBodyThud({
+      startTime: now,
+      duration: 0.058,
+      freqStart: 118 * jitter,
+      freqEnd: 50 * jitter,
+      gain: 0.075,
+      type: 'sine',
+    });
+    this.spawnNoiseBurst({
+      kind: 'pink',
+      startTime: now,
+      duration: 0.045,
+      attack: 0.008,
+      gain: 0.06,
+      filterType: 'bandpass',
+      freqStart: 780 * jitter,
+      freqEnd: 460 * jitter,
+      q: 1.5,
+    });
+    // Whisper-soft dry pad/slate brush
+    this.spawnNoiseBurst({
+      kind: 'white',
+      startTime: now + 0.004,
+      duration: 0.016,
+      attack: 0.003,
+      gain: 0.018,
+      filterType: 'bandpass',
+      freqStart: 2900,
+      freqEnd: 2100,
+      q: 2.2,
+    });
+  }
+
+  private playFoilCrinkleFoley(now: number) {
+    // Crisp high-passed micro-bursts evoking dark chocolate gold foil & Cama's crinkly black bag
+    const bursts = [
+      { dt: 0.0, dur: 0.028, f1: 3800, f2: 5600, g: 0.11 },
+      { dt: 0.024, dur: 0.038, f1: 2700, f2: 4400, g: 0.135 },
+      { dt: 0.062, dur: 0.026, f1: 4500, f2: 6200, g: 0.095 },
+      { dt: 0.095, dur: 0.044, f1: 3100, f2: 4900, g: 0.12 },
+      { dt: 0.148, dur: 0.036, f1: 3600, f2: 2400, g: 0.085 },
+    ];
+
+    for (const b of bursts) {
+      const jitter = 0.92 + Math.random() * 0.16;
+      this.spawnNoiseBurst({
+        kind: 'white',
+        startTime: now + b.dt,
+        duration: b.dur,
+        attack: 0.0025,
+        gain: b.g,
+        filterType: 'bandpass',
+        freqStart: b.f1 * jitter,
+        freqEnd: b.f2 * jitter,
+        q: 2.4,
+      });
+    }
+
+    // Crisp underlying crinkle body
+    this.spawnNoiseBurst({
+      kind: 'pink',
+      startTime: now + 0.012,
+      duration: 0.16,
+      attack: 0.015,
+      gain: 0.075,
+      filterType: 'highpass',
+      freqStart: 2100,
+      q: 0.85,
+    });
+  }
+
+  private playCollarBellFoley(now: number) {
+    if (!this.ctx || !this.sfxGain) return;
+    // Delicate muted antique-brass metallic shimmer chime (also great for brass paw-lock tumblers)
+    const jitter = 0.985 + Math.random() * 0.03;
+    const strikes = [
+      { dt: 0, gainScale: 1.0 },
+      { dt: 0.042, gainScale: 0.44 },
+    ];
+    // Spherical small antique brass bell inharmonic partials
+    const partials = [
+      { freq: 1960 * jitter, amp: 0.058, dur: 0.38 },
+      { freq: 3110 * jitter, amp: 0.036, dur: 0.28 },
+      { freq: 4560 * jitter, amp: 0.022, dur: 0.19 },
+    ];
+
+    const warmth = this.ctx.createBiquadFilter();
+    warmth.type = 'lowpass';
+    warmth.frequency.value = 5200;
+    warmth.Q.value = 0.5;
+    warmth.connect(this.sfxGain);
+
+    for (const s of strikes) {
+      const t = now + s.dt;
+      for (const p of partials) {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(p.freq, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(p.amp * s.gainScale, t + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + p.dur);
+        osc.connect(g);
+        g.connect(warmth);
+        osc.start(t);
+        osc.stop(t + p.dur + 0.02);
+      }
+
+      // Microscopic metallic clapper contact click
+      this.spawnNoiseBurst({
+        kind: 'white',
+        startTime: t,
+        duration: 0.012,
+        attack: 0.0015,
+        gain: 0.045 * s.gainScale,
+        filterType: 'bandpass',
+        freqStart: 4200,
+        freqEnd: 3200,
+        q: 3.4,
+      });
+    }
+  }
+
+  private playThunderDistantFoley(now: number) {
+    if (!this.ctx || !this.sfxGain || !this.brownNoiseBuffer) return;
+    // Soft deep rolling sub-bass distant storm thunder (ducks cleanly during calls & indoor mode)
+    this.lastThunderAt = Date.now();
+    const callDuck = this.voiceDuckFactor < 0.99 ? 0.22 : 1.0;
+    const isIndoor = this.rainMode === 'indoor';
+    const totalDur = 3.8 + Math.random() * 1.1;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.brownNoiseBuffer;
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(isIndoor ? 102 : 142, now);
+    lp.frequency.exponentialRampToValueAtTime(48, now + totalDur);
+    lp.Q.value = 0.8;
+
+    const g = this.ctx.createGain();
+    const peak = (isIndoor ? 0.11 : 0.17) * callDuck;
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(peak, now + 0.45);
+    g.gain.linearRampToValueAtTime(peak * 0.56, now + 1.2);
+    g.gain.linearRampToValueAtTime(peak * 0.82, now + 1.75);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + totalDur);
+
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(this.sfxGain);
+    src.start(now, 0, totalDur + 0.05);
+
+    // Subtle sub-bass atmospheric pressure swell
+    const sub = this.ctx.createOscillator();
+    const subGain = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(54, now);
+    sub.frequency.exponentialRampToValueAtTime(36, now + 2.2);
+    subGain.gain.setValueAtTime(0.0001, now);
+    subGain.gain.linearRampToValueAtTime((isIndoor ? 0.045 : 0.075) * callDuck, now + 0.42);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+    sub.connect(subGain);
+    subGain.connect(this.sfxGain);
+    sub.start(now);
+    sub.stop(now + 2.45);
+  }
+
   public playSfx(type: SfxType) {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     if (this.ctx.state === 'suspended') {
@@ -1227,7 +1813,7 @@ class NoirAudioEngine {
     }
     const now = this.ctx.currentTime;
 
-    // Route new tactile physical foley synthesizers first
+    // Route physical & feline foley synthesizers first
     switch (type) {
       case 'paper':
         this.playPaperFoley(now);
@@ -1258,6 +1844,24 @@ class NoirAudioEngine {
         return;
       case 'car_wiper':
         this.playCarWiperFoley(now);
+        return;
+      case 'cat_meow':
+        this.playCatMeowFoley(now);
+        return;
+      case 'cat_mrrp':
+        this.playCatMrrpFoley(now);
+        return;
+      case 'paw_step':
+        this.playPawStepFoley(now);
+        return;
+      case 'foil_crinkle':
+        this.playFoilCrinkleFoley(now);
+        return;
+      case 'collar_bell':
+        this.playCollarBellFoley(now);
+        return;
+      case 'thunder_distant':
+        this.playThunderDistantFoley(now);
         return;
     }
 

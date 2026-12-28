@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useGameStore } from './engine/store';
 import { audioEngine } from './engine/audioEngine';
@@ -21,6 +21,7 @@ import { ActTitleCard } from './components/ActTitleCard';
 import { IncomingCallOverlay } from './components/IncomingCallOverlay';
 import { CaseDossierModal } from './components/CaseDossierModal';
 import { SaveLoadModal } from './components/SaveLoadModal';
+import { CamaDlcView } from './components/CamaDlcView';
 
 const ZOOMED_TOOL_VIEWS = new Set<ActiveView>([
   'adam_phone',
@@ -34,6 +35,7 @@ const ZOOMED_TOOL_VIEWS = new Set<ActiveView>([
 
 export const App: React.FC = () => {
   const { screen, activeView, tickPlaytime } = useGameStore();
+  const [dlcAmbienceMode, setDlcAmbienceMode] = useState<'indoor' | 'outdoor'>('indoor');
 
   useEffect(() => {
     const id = window.setInterval(() => tickPlaytime(), 1000);
@@ -49,14 +51,16 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('pointerdown', unlockOnce);
   }, []);
 
+  const isOutdoor =
+    screen === 'menu' ||
+    screen === 'ending' ||
+    (screen === 'dlc_cama' && dlcAmbienceMode === 'outdoor') ||
+    (screen === 'playing' && (activeView === 'prologue' || activeView === 'scene'));
+
   // Sync procedural rain acoustics smoothly between outdoor exposure and indoor office window
   useEffect(() => {
-    const isOutdoor =
-      screen === 'menu' ||
-      screen === 'ending' ||
-      (screen === 'playing' && (activeView === 'prologue' || activeView === 'scene'));
     audioEngine.setRainAmbienceMode(isOutdoor ? 'outdoor' : 'indoor');
-  }, [screen, activeView]);
+  }, [isOutdoor]);
 
   // Global keyboard shortcuts (Escape closes overlays or returns to desk, M mute, J dossier, N notebook)
   useEffect(() => {
@@ -186,6 +190,7 @@ export const App: React.FC = () => {
         }`}
       >
         <AtmosphereCanvas
+          mode={isOutdoor ? 'outdoor' : 'indoor'}
           intensity={
             screen === 'menu'
               ? 1.05
@@ -193,14 +198,22 @@ export const App: React.FC = () => {
                 ? 0.95
                 : screen === 'ending'
                   ? 0.55
-                  : isDeskHub
-                    ? 0.3
-                    : 0.2
+                  : screen === 'dlc_cama'
+                    ? dlcAmbienceMode === 'outdoor'
+                      ? 0.65
+                      : 0.35
+                    : isDeskHub
+                      ? 0.3
+                      : 0.2
           }
         />
       </div>
 
       {screen === 'menu' && <MainMenu />}
+
+      {screen === 'dlc_cama' && (
+        <CamaDlcView onAmbienceModeChange={setDlcAmbienceMode} />
+      )}
 
       {screen === 'playing' && (
         <div className="relative z-10 w-full h-full flex flex-col">

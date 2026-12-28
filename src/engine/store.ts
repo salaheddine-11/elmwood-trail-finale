@@ -24,6 +24,23 @@ import { audioEngine } from './audioEngine';
 export const SAVE_SCHEMA_VERSION = 2;
 
 const LOCAL_STORAGE_PREFIX = 'elmwood_ep4_slot_';
+const DLC_COMPLETED_KEY = 'elmwood_ep4_dlc_completed';
+
+function readDlcCompletedFlag(): boolean {
+  try {
+    return localStorage.getItem(DLC_COMPLETED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeDlcCompletedFlag(completed: boolean): void {
+  try {
+    localStorage.setItem(DLC_COMPLETED_KEY, completed ? '1' : '0');
+  } catch {
+    // ignore storage errors
+  }
+}
 
 const VALID_ACTIVE_VIEWS = new Set<ActiveView>([
   'prologue',
@@ -154,6 +171,7 @@ function buildInitialSerializedState(): SerializedGameState {
     unlockedEndings: [],
     activeEnding: null,
     playtimeSeconds: 0,
+    dlcCompleted: readDlcCompletedFlag(),
   };
 }
 
@@ -161,6 +179,7 @@ export interface GameStore extends SerializedGameState {
   saveVersion: number;
   prologueCompleted: boolean;
   phoneCompareMode: boolean;
+  dlcCompleted: boolean;
   screen: GameScreen;
   activeView: ActiveView;
   /** Legacy mirror of activeView for backward compatibility */
@@ -241,6 +260,11 @@ export interface GameStore extends SerializedGameState {
   pushNotification: (title: string, body: string, tab?: WorkspaceTab) => void;
   triggerEnding: (endingId: EndingId) => void;
   getCurrentObjective: () => (typeof OBJECTIVES)[number];
+
+  // Bonus Cama DLC Actions
+  enterDlcCama: () => void;
+  exitDlcCama: () => void;
+  markDlcCompleted: () => void;
 }
 
 function computeActFromFlags(flags: Record<string, boolean | string | number>): number {
@@ -391,6 +415,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     saveVersion: SAVE_SCHEMA_VERSION,
     prologueCompleted: false,
     phoneCompareMode: false,
+    dlcCompleted: Boolean(initial.dlcCompleted),
     screen: 'menu',
     activeView: 'desk_hub',
     activeTab: 'desk_hub',
@@ -418,6 +443,9 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     setScreen: (screen) => {
       audioEngine.unlock();
+      if (screen !== 'dlc_cama') {
+        audioEngine.setCatPurr(false);
+      }
       if (screen === 'menu') {
         audioEngine.stopVoice();
         audioEngine.stopRingtone();
@@ -428,6 +456,12 @@ export const useGameStore = create<GameStore>((set, get) => {
         audioEngine.setRainAudio(get().rainEnabled);
       }
       if (screen === 'ending') audioEngine.setMood('epilogue');
+      if (screen === 'dlc_cama') {
+        audioEngine.stopVoice();
+        audioEngine.stopRingtone();
+        audioEngine.setMood('investigation');
+        audioEngine.setRainAudio(get().rainEnabled);
+      }
       set((s) => ({
         screen,
         showNotebookDrawer: false,
@@ -621,18 +655,21 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     startNewGame: () => {
       clearAllTimeouts();
+      audioEngine.setCatPurr(false);
       audioEngine.stopVoice();
       audioEngine.stopRingtone();
       audioEngine.unlock();
       audioEngine.setMood('investigation');
       audioEngine.setRainAudio(get().rainEnabled);
 
+      const keepDlcDone = get().dlcCompleted || readDlcCompletedFlag();
       const fresh = buildInitialSerializedState();
       set({
         ...fresh,
         saveVersion: SAVE_SCHEMA_VERSION,
         prologueCompleted: false,
         phoneCompareMode: false,
+        dlcCompleted: keepDlcDone,
         screen: 'playing',
         activeView: 'prologue',
         activeTab: 'prologue',
@@ -688,6 +725,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         unlockedEndings: s.unlockedEndings,
         activeEnding: s.activeEnding,
         playtimeSeconds: s.playtimeSeconds,
+        dlcCompleted: s.dlcCompleted,
       };
       const payload: SaveSlotPayload = {
         saveVersion: SAVE_SCHEMA_VERSION,
@@ -713,6 +751,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     loadFromSlot: async (slotId) => {
       clearAllTimeouts();
+      audioEngine.setCatPurr(false);
       audioEngine.stopVoice();
       audioEngine.stopRingtone();
       audioEngine.unlock();
@@ -738,10 +777,14 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
 
       const defaults = buildInitialSerializedState();
+      const mergedDlcDone = Boolean(
+        payload.state.dlcCompleted || get().dlcCompleted || readDlcCompletedFlag()
+      );
       const merged: SerializedGameState = {
         ...defaults,
         ...payload.state,
         saveVersion: SAVE_SCHEMA_VERSION,
+        dlcCompleted: mergedDlcDone,
         boardPositions: { ...defaults.boardPositions, ...(payload.state.boardPositions || {}) },
       };
 
@@ -764,6 +807,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         saveVersion: SAVE_SCHEMA_VERSION,
         prologueCompleted: prologueDone,
         phoneCompareMode: Boolean(merged.phoneCompareMode),
+        dlcCompleted: mergedDlcDone,
         screen: merged.activeEnding ? 'ending' : 'playing',
         activeView: targetView,
         activeTab: targetView,
@@ -1297,6 +1341,42 @@ export const useGameStore = create<GameStore>((set, get) => {
     getCurrentObjective: () => {
       const flags = get().flags;
       return OBJECTIVES.find((o) => !flags[o.completedWhenFlag]) ?? OBJECTIVES[OBJECTIVES.length - 1];
+    },
+
+    enterDlcCama: () => {
+      audioEngine.unlock();
+      audioEngine.stopVoice();
+      audioEngine.stopRingtone();
+      audioEngine.setCatPurr(false);
+      audioEngine.setMood('investigation');
+      audioEngine.setRainAudio(get().rainEnabled);
+      set({
+        screen: 'dlc_cama',
+        showRecap: false,
+        showSaveModal: false,
+        showDossierModal: false,
+        showConfrontationModal: false,
+        showNotebookDrawer: false,
+      });
+    },
+
+    exitDlcCama: () => {
+      audioEngine.setCatPurr(false);
+      audioEngine.stopVoice();
+      audioEngine.stopRingtone();
+      audioEngine.setMood('menu');
+      set({
+        screen: 'menu',
+        showNotebookDrawer: false,
+      });
+    },
+
+    markDlcCompleted: () => {
+      writeDlcCompletedFlag(true);
+      set({ dlcCompleted: true });
+      if (get().hasAutosave()) {
+        void get().saveToSlot('autosave');
+      }
     },
   };
 });

@@ -6,7 +6,11 @@ export type CinematicVideoKey =
   | 'prologue_drive'
   | 'harbor_breach'
   | 'epilogue_dawn'
-  | 'ending_dark_truth';
+  | 'ending_dark_truth'
+  | 'dlc_apartment_loop'
+  | 'dlc_rooftops_loop'
+  | 'dlc_alley_loop'
+  | 'dlc_reunion_loop';
 
 export function resolveCinematicVideoSrc(videoKey?: CinematicVideoKey): string | null {
   if (!videoKey) return null;

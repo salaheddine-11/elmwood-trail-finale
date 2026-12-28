@@ -12,8 +12,79 @@ import {
 } from 'lucide-react';
 import { INTERACTIVE_SCENES } from '../data/scenesData';
 import { useGameStore } from '../engine/store';
-import { audioEngine } from '../engine/audioEngine';
+import { audioEngine, SfxType } from '../engine/audioEngine';
 import { SceneHotspot } from '../engine/types';
+
+interface FlashlightMote {
+  id: number;
+  x: number;
+  y: number;
+  size: number;
+  warm: boolean;
+  delaySec: number;
+  durationSec: number;
+}
+
+// Deterministic airborne dust motes caught inside the warm halogen flashlight cone
+const FLASHLIGHT_MOTES: FlashlightMote[] = [
+  { id: 0, x: 11, y: 22, size: 2.2, warm: true, delaySec: 0.0, durationSec: 11.5 },
+  { id: 1, x: 18, y: 46, size: 1.8, warm: false, delaySec: 1.4, durationSec: 13.0 },
+  { id: 2, x: 24, y: 68, size: 2.5, warm: true, delaySec: 2.8, durationSec: 10.2 },
+  { id: 3, x: 29, y: 31, size: 1.6, warm: true, delaySec: 0.7, durationSec: 14.2 },
+  { id: 4, x: 35, y: 54, size: 2.1, warm: false, delaySec: 3.1, durationSec: 12.1 },
+  { id: 5, x: 41, y: 24, size: 1.9, warm: true, delaySec: 1.9, durationSec: 10.8 },
+  { id: 6, x: 44, y: 74, size: 2.3, warm: true, delaySec: 4.2, durationSec: 13.6 },
+  { id: 7, x: 49, y: 42, size: 1.7, warm: false, delaySec: 0.4, durationSec: 11.8 },
+  { id: 8, x: 54, y: 61, size: 2.6, warm: true, delaySec: 2.3, durationSec: 12.9 },
+  { id: 9, x: 58, y: 28, size: 1.8, warm: false, delaySec: 3.7, durationSec: 10.5 },
+  { id: 10, x: 63, y: 49, size: 2.2, warm: true, delaySec: 1.1, durationSec: 13.4 },
+  { id: 11, x: 67, y: 72, size: 1.9, warm: true, delaySec: 2.6, durationSec: 11.2 },
+  { id: 12, x: 72, y: 35, size: 2.4, warm: false, delaySec: 0.9, durationSec: 14.5 },
+  { id: 13, x: 76, y: 58, size: 1.7, warm: true, delaySec: 4.5, durationSec: 11.9 },
+  { id: 14, x: 82, y: 41, size: 2.1, warm: true, delaySec: 1.8, durationSec: 12.7 },
+  { id: 15, x: 86, y: 66, size: 1.8, warm: false, delaySec: 3.2, durationSec: 10.9 },
+  { id: 16, x: 15, y: 75, size: 2.0, warm: true, delaySec: 2.0, durationSec: 13.1 },
+  { id: 17, x: 38, y: 63, size: 1.6, warm: true, delaySec: 0.5, durationSec: 11.6 },
+  { id: 18, x: 51, y: 34, size: 2.0, warm: true, delaySec: 3.9, durationSec: 12.4 },
+  { id: 19, x: 69, y: 26, size: 1.7, warm: false, delaySec: 1.5, durationSec: 13.8 },
+  { id: 20, x: 88, y: 29, size: 2.2, warm: true, delaySec: 2.9, durationSec: 11.4 },
+  { id: 21, x: 22, y: 38, size: 2.0, warm: true, delaySec: 4.1, durationSec: 12.2 },
+];
+
+function getHotspotFoley(hs: SceneHotspot): SfxType {
+  const sig = `${hs.id} ${hs.label} ${hs.description}`.toLowerCase();
+  if (
+    sig.includes('envelope') ||
+    sig.includes('receipt') ||
+    sig.includes('folder') ||
+    sig.includes('dossier') ||
+    sig.includes('notebook') ||
+    sig.includes('note') ||
+    sig.includes('file')
+  ) {
+    return 'paper';
+  }
+  if (sig.includes('door') || sig.includes('vault') || sig.includes('lock')) {
+    return 'deadbolt';
+  }
+  if (sig.includes('monitor') || sig.includes('rig') || sig.includes('beacon')) {
+    return 'tape_click';
+  }
+  if (sig.includes('cat') || sig.includes('whisker')) {
+    return 'cat_mrrp';
+  }
+  if (
+    sig.includes('tarp') ||
+    sig.includes('sedan') ||
+    sig.includes('dock') ||
+    sig.includes('pillar') ||
+    sig.includes('rose') ||
+    sig.includes('window')
+  ) {
+    return 'paw_step';
+  }
+  return 'click';
+}
 
 export const SceneExplorer: React.FC = () => {
   const {
@@ -128,6 +199,7 @@ export const SceneExplorer: React.FC = () => {
     inspectedHotspots.includes(h.id)
   ).length;
   const allFound = foundCount === currentScene.hotspots.length;
+  const isFlashback = currentScene.id === 'scene_ada_flashback';
 
   return (
     <div className="w-full h-full relative bg-[#0B0C0E] overflow-hidden text-[#EAE4D9] select-none">
@@ -157,20 +229,77 @@ export const SceneExplorer: React.FC = () => {
           </div>
         )}
 
-        {/* Realistic Warm Halogen Flashlight Beam for Dark Field Scenes */}
-        {currentScene.flashlightMode && (
+        {/* Subtle Atmospheric Breath & Depth Layer (warm lamp breath in ADA memory, cool mist depth outdoors) */}
+        {isFlashback ? (
           <div
-            className="absolute inset-0 pointer-events-none"
+            className="absolute inset-0 pointer-events-none lamp-shimmer"
             style={{
-              background: `radial-gradient(circle 215px at ${mousePos.x}% ${mousePos.y}%, rgba(234, 222, 198, 0.10) 0%, rgba(196, 174, 134, 0.04) 34%, rgba(11, 12, 14, 0.66) 62%, rgba(7, 8, 10, 0.94) 90%, rgba(5, 6, 8, 0.97) 100%)`,
+              background:
+                'radial-gradient(ellipse 56% 52% at 52% 48%, rgba(214, 178, 114, 0.11) 0%, rgba(184, 147, 90, 0.04) 45%, transparent 78%)',
             }}
+            aria-hidden="true"
+          />
+        ) : (
+          <div
+            className="absolute inset-0 pointer-events-none lamp-shimmer"
+            style={{
+              background:
+                'radial-gradient(ellipse 80% 70% at 50% 42%, transparent 40%, rgba(8, 9, 11, 0.28) 100%)',
+            }}
+            aria-hidden="true"
           />
         )}
 
-        {/* Subtle Film Vignette & Top/Bottom Scrims for Readability */}
+        {/* Realistic Warm Halogen Flashlight Beam + Airborne Dust-Mote Glimmer for Dark Field Scenes */}
+        {currentScene.flashlightMode && (
+          <>
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: `radial-gradient(circle 225px at ${mousePos.x}% ${mousePos.y}%, rgba(238, 224, 196, 0.12) 0%, rgba(206, 180, 134, 0.05) 30%, rgba(11, 12, 14, 0.64) 60%, rgba(7, 8, 10, 0.93) 88%, rgba(5, 6, 8, 0.97) 100%)`,
+              }}
+              aria-hidden="true"
+            />
+            {/* Soft warm tungsten lens hotspot inside beam center */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: `radial-gradient(circle 92px at ${mousePos.x}% ${mousePos.y}%, rgba(234, 214, 176, 0.09) 0%, rgba(184, 147, 90, 0.03) 55%, transparent 100%)`,
+              }}
+              aria-hidden="true"
+            />
+            {/* Fine suspended dust motes softly illuminating only inside the flashlight cone */}
+            <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+              {FLASHLIGHT_MOTES.map((mote) => {
+                const dist = Math.hypot(mousePos.x - mote.x, mousePos.y - mote.y);
+                if (dist > 22) return null;
+                const coneFalloff = Math.pow(Math.max(0, 1 - dist / 22), 1.45);
+                const opacity = Number((coneFalloff * 0.42).toFixed(3));
+                return (
+                  <span
+                    key={mote.id}
+                    className="absolute rounded-full flashlight-mote"
+                    style={{
+                      left: `${mote.x}%`,
+                      top: `${mote.y}%`,
+                      width: `${mote.size}px`,
+                      height: `${mote.size}px`,
+                      opacity,
+                      backgroundColor: mote.warm ? '#DFC79A' : '#EAE4D9',
+                      animationDelay: `${mote.delaySec}s`,
+                      animationDuration: `${mote.durationSec}s`,
+                    }}
+                  />
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {/* Subtle Film Vignette & Top/Bottom Scrims for Razor-Sharp Readability */}
         <div className="absolute inset-0 noir-vignette pointer-events-none" />
-        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#0B0C0E]/82 to-transparent pointer-events-none" />
-        <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#0B0C0E]/92 via-[#0B0C0E]/45 to-transparent pointer-events-none" />
+        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#0B0C0E]/84 to-transparent pointer-events-none" />
+        <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#0B0C0E]/95 via-[#0B0C0E]/55 to-transparent pointer-events-none" />
 
         {/* Top-Left: Clean Location Switcher Strip + Scene Title */}
         <div className="absolute top-4 left-5 z-30 flex flex-col gap-2.5 max-w-[70%]">
@@ -183,7 +312,7 @@ export const SceneExplorer: React.FC = () => {
                   key={sc.id}
                   type="button"
                   onClick={() => {
-                    audioEngine.playSfx('click');
+                    audioEngine.playSfx('paw_step');
                     setSelectedHotspot(null);
                     setActiveSceneId(sc.id);
                   }}
@@ -213,7 +342,7 @@ export const SceneExplorer: React.FC = () => {
         {/* Top-Right: Quiet Progress & Toggleable Field Notes Button */}
         <div className="absolute top-4 right-5 z-30 flex items-center gap-2">
           {currentScene.flashlightMode && (
-            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#0B0C0E]/78 border border-white/10 text-[10px] font-mono-terminal uppercase tracking-wider text-[#A39B8F]">
+            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#0B0C0E]/80 border border-white/10 text-[10px] font-mono-terminal uppercase tracking-wider text-[#A39B8F]">
               <Flashlight className="w-3 h-3 text-[#B8935A]" />
               Sweep Beam
             </span>
@@ -222,7 +351,7 @@ export const SceneExplorer: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              audioEngine.playSfx('click');
+              audioEngine.playSfx('paper');
               setNotesOpen((v) => !v);
             }}
             className={`flex items-center gap-2 px-3 py-1.5 rounded-[2px] border text-[11px] font-mono-terminal backdrop-blur-sm transition cursor-pointer ${
@@ -242,7 +371,7 @@ export const SceneExplorer: React.FC = () => {
         {currentScene.hotspots.map((hs) => {
           const inspected = inspectedHotspots.includes(hs.id);
           const dist = Math.hypot(mousePos.x - hs.x, mousePos.y - hs.y);
-          const illuminated = !currentScene.flashlightMode || dist < 20;
+          const illuminated = !currentScene.flashlightMode || dist < 21;
           const showMarker = inspected || illuminated;
           const isSelected = selectedHotspot?.id === hs.id;
 
@@ -267,6 +396,7 @@ export const SceneExplorer: React.FC = () => {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.2 }}
               onClick={() => {
+                audioEngine.playSfx(getHotspotFoley(hs));
                 inspectSceneHotspot(currentScene.id, hs.id);
                 setSelectedHotspot(hs);
               }}
@@ -279,8 +409,8 @@ export const SceneExplorer: React.FC = () => {
                   isSelected
                     ? 'bg-[#B8935A]/25 border-[#EAE4D9] scale-105'
                     : inspected
-                    ? 'bg-[#0B0C0E]/55 border-[#88A88A]/80 group-hover:border-[#EAE4D9]'
-                    : 'bg-[#0B0C0E]/55 border-[#B8935A]/90 group-hover:border-[#EAE4D9] group-hover:scale-105'
+                    ? 'bg-[#0B0C0E]/60 border-[#88A88A]/85 group-hover:border-[#EAE4D9]'
+                    : 'bg-[#0B0C0E]/60 border-[#B8935A]/90 group-hover:border-[#EAE4D9] group-hover:scale-105'
                 }`}
               >
                 {inspected ? (
@@ -292,7 +422,7 @@ export const SceneExplorer: React.FC = () => {
 
               {/* Grounded Hover / Active Label */}
               <span
-                className={`mt-1.5 px-2.5 py-0.5 rounded-[2px] bg-[#0B0C0E]/88 border text-[11px] font-mono-terminal whitespace-nowrap transition-opacity ${
+                className={`mt-1.5 px-2.5 py-0.5 rounded-[2px] bg-[#0B0C0E]/90 border text-[11px] font-mono-terminal whitespace-nowrap transition-opacity ${
                   isSelected
                     ? 'border-[#B8935A] text-[#EAE4D9] opacity-100'
                     : inspected
@@ -327,7 +457,10 @@ export const SceneExplorer: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setNotesOpen(false)}
+                  onClick={() => {
+                    audioEngine.playSfx('paper');
+                    setNotesOpen(false);
+                  }}
                   className="p-1 text-[#524940] hover:text-[#1F1B18] cursor-pointer"
                   aria-label="Close field notes"
                 >
@@ -343,7 +476,7 @@ export const SceneExplorer: React.FC = () => {
                       key={hs.id}
                       type="button"
                       onClick={() => {
-                        audioEngine.playSfx('click');
+                        audioEngine.playSfx(getHotspotFoley(hs));
                         setSelectedHotspot(hs);
                         setNotesOpen(false);
                       }}
@@ -383,7 +516,7 @@ export const SceneExplorer: React.FC = () => {
         </AnimatePresence>
 
         {/* Film-Style Bottom Caption / Narration Bar */}
-        <div className="absolute inset-x-0 bottom-0 z-30 bg-[#0B0C0E]/92 backdrop-blur-sm border-t border-[#B8935A]/35 px-6 py-4">
+        <div className="absolute inset-x-0 bottom-0 z-30 bg-[#0B0C0E]/94 backdrop-blur-sm border-t border-[#B8935A]/38 px-6 py-4">
           <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="min-w-0 flex-1 space-y-1">
               <AnimatePresence mode="wait">
@@ -431,13 +564,19 @@ export const SceneExplorer: React.FC = () => {
                     animate={{ opacity: 1 }}
                     className="space-y-1"
                   >
-                    <div className="text-[10px] font-mono-terminal uppercase tracking-[0.24em] text-[#A39B8F]">
+                    <div className="text-[10px] font-mono-terminal uppercase tracking-[0.24em] text-[#B8935A]/85">
                       Field Observation
                     </div>
-                    <p className="text-sm text-[#DDD6CA] leading-relaxed font-serif-noir">
-                      {currentScene.introNarrative[0]}{' '}
-                      <span className="text-[#A39B8F]">{currentScene.introNarrative[1]}</span>
-                    </p>
+                    <div className="space-y-1 text-sm leading-relaxed font-serif-noir">
+                      {currentScene.introNarrative.map((line, idx) => (
+                        <p
+                          key={idx}
+                          className={idx === 0 ? 'text-[#EAE4D9]' : 'text-[#C2B9AC]'}
+                        >
+                          {line}
+                        </p>
+                      ))}
+                    </div>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -455,7 +594,7 @@ export const SceneExplorer: React.FC = () => {
                       type="button"
                       disabled={!found}
                       onClick={() => {
-                        audioEngine.playSfx('click');
+                        audioEngine.playSfx(getHotspotFoley(hs));
                         setSelectedHotspot(hs);
                       }}
                       title={found ? hs.label : `Unexamined lead #${i + 1}`}
@@ -477,7 +616,7 @@ export const SceneExplorer: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    audioEngine.playSfx('click');
+                    audioEngine.playSfx('deadbolt');
                     setShowConfrontationModal(true);
                   }}
                   className="px-4 py-2 rounded-[2px] bg-[#7F1D1D] hover:bg-[#9B2C2C] border border-[#B34B4B]/50 text-[#EAE4D9] font-mono-terminal text-xs uppercase tracking-wider flex items-center gap-2 transition cursor-pointer"

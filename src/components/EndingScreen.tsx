@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { RotateCcw, Home, Search } from 'lucide-react';
+import { RotateCcw, Home, Search, ArrowRight } from 'lucide-react';
 import { ENDINGS } from '../data/storyActs';
 import { BOARD_CONNECTIONS, EVIDENCE_ITEMS } from '../data/evidenceData';
 import { ZOEY_DIARY_PAGES } from '../data/chatsData';
@@ -71,7 +71,10 @@ export const EndingScreen: React.FC = () => {
     playtimeSeconds,
     setScreen,
     setShowConfrontationModal,
+    dlcCompleted,
+    enterDlcCama,
   } = useGameStore();
+  const [camaImgFailed, setCamaImgFailed] = useState(false);
 
   const resolvedEndingId = activeEnding ?? 'true_light';
   const ending = ENDINGS[resolvedEndingId];
@@ -343,6 +346,53 @@ export const EndingScreen: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Grounded Bonus Case #05 Invitation Strip (Starring Cama) */}
+        <section className="rounded-[2px] bg-[#141518]/92 border border-white/10 border-l-2 border-l-[#B8935A] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-14 h-14 shrink-0 rounded-[2px] overflow-hidden border border-[#B8935A]/45 bg-[#0E0F11]">
+              {!camaImgFailed ? (
+                <img
+                  src="./assets/images/portraits/cama.jpg"
+                  alt="Cama the black cat"
+                  onError={() => setCamaImgFailed(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center font-serif-noir text-lg text-[#B8935A]">
+                  C
+                </div>
+              )}
+            </div>
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2 text-[10px] font-mono-terminal uppercase tracking-[0.24em] text-[#B8935A]">
+                <span>Bonus Case #05 · Starring Cama</span>
+                {dlcCompleted && (
+                  <span className="text-[#A39B8F]">· Completed</span>
+                )}
+              </div>
+              <h3 className="font-serif-noir text-base font-semibold text-[#EAE4D9] leading-snug">
+                The Midnight Whisker
+              </h3>
+              <p className="text-xs text-[#A39B8F] leading-relaxed">
+                High above Riverstone Harbor, one final wax-sealed keepsake has slipped beneath an
+                attic door — and a black cat with amber-green eyes is already on the trail.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.playSfx('click');
+              enterDlcCama();
+            }}
+            className="shrink-0 flex items-center justify-center gap-2 px-4 py-2.5 rounded-[2px] bg-[#241E16] hover:bg-[#2F271C] border border-[#B8935A]/60 text-[#EAE4D9] font-mono-terminal text-[11px] uppercase tracking-[0.18em] transition cursor-pointer"
+          >
+            <span>{dlcCompleted ? 'Replay Bonus Case' : 'Play Bonus Case'}</span>
+            <ArrowRight className="w-3.5 h-3.5 text-[#B8935A]" />
+          </button>
+        </section>
 
         {/* Clean Borderless Editorial Footer Actions */}
         <footer className="flex flex-wrap items-center justify-between gap-4 pt-1">
