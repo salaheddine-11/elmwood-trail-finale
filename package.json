@@ -1,6 +1,6 @@
 {
   "name": "elmwood-trail-finale",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "An Elmwood Trail: Episode 4 — Shadows of Riverstone (Private Fan Finale PC Edition)",
   "author": "Salaheddine",
   "main": "electron/main.cjs",
