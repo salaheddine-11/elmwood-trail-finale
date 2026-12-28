@@ -1,8 +1,40 @@
-# Cinematic Video & Optional Bonus Media Production Guide
+# Cinematic Video & Keyframe Production Guide
 
 `An Elmwood Trail: Episode 4 — Shadows of Riverstone` automatically detects and plays bundled `.mp4` (H.264) or `.webm` videos dropped into `public/assets/videos/` — **no code edits required**.
 
 Whenever you upload one or more of the clips below into `public/assets/videos/` and push/tag a release, `scripts/build-asset-manifest.mjs` bundles them directly into the offline Windows `.exe`, and `<CinematicMedia>` smoothly crossfades from the matching high-res painting into the living video loop.
+
+---
+
+## Start-Frame Mood & Style Audit (Read Before Generating Videos!)
+
+The game's signature art style is **hand-inked Pacific Northwest graphic-novel noir** (crisp dark ink outlines, moody watercolor/gouache washes, dark slate-blue rain, warm tungsten/amber highlights — as seen in `main_menu.jpg`, `kyle_mansion.jpg`, `boathouse.jpg`, `harbor_pump.jpg`, and all 4 Cama DLC scenes).
+
+### Ready for Veo 3 Right Now (100% Consistent Hand-Inked Noir Style)
+1. `public/assets/images/scenes/main_menu.jpg` -> `main_menu_loop.mp4`
+2. `public/assets/images/dlc/dlc_apartment.jpg` -> `dlc_apartment_loop.mp4`
+3. `public/assets/images/dlc/dlc_rooftops.jpg` -> `dlc_rooftops_loop.mp4`
+4. `public/assets/images/dlc/dlc_harbor_alley.jpg` -> `dlc_alley_loop.mp4`
+5. `public/assets/images/dlc/dlc_couple_reunion.jpg` -> `dlc_reunion_loop.mp4`
+
+### Remake First in Nano Banana 3 (Currently Clash With the Game's Hand-Inked Style)
+Upload `public/assets/images/scenes/main_menu.jpg` (or `kyle_mansion.jpg` / `harbor_pump.jpg`) as a **style reference** in Google Flow / Nano Banana 3 (`16:9`) so these match the exact hand-inked graphic-novel look BEFORE turning them into Veo 3 videos:
+
+- **Remake 1 — `public/assets/images/scenes/car_windshield_gates.jpg`** *(currently a live-action DSLR photo)*
+  - **Style Reference:** `kyle_mansion.jpg`
+  - **Prompt:** `Hand-inked graphic novel noir illustration matching the EXACT bold ink outlines, moody watercolor-gouache wash, dark slate-blue rain, and warm amber lighting of the reference image. First-person midnight view from inside a detective's dark sedan parked in pouring Pacific Northwest rain, looking through a rain-streaked windshield and silhouetted wiper blades toward shadowy wrought-iron estate gates and towering pine trees lit by warm twin headlight beams; dark silhouetted steering wheel and warm amber glowing analog dashboard gauges at the bottom. Zero photorealistic photography, zero text, zero neon.`
+
+- **Remake 2 — `public/assets/images/scenes/bulkhead_door.jpg`** *(currently a 3D CGI render)*
+  - **Style Reference:** `harbor_pump.jpg`
+  - **Prompt:** `Hand-inked graphic novel noir illustration matching the EXACT dark ink linework, weathered watercolor textures, crimson warning cage lamps, misty blue-slate shadows, and gritty industrial atmosphere of the reference image. Inside a flooded subterranean concrete harbor pump chamber facing a massive corroded riveted steel watertight bulkhead door with a heavy wheel valve and weathered metal lock panel beside it, dripping pipes overhead, a dim warm tungsten cage bulb and faint crimson industrial warning lamps reflecting across dark rippling floodwater and low mist. Zero 3D CGI look, zero text, zero numbers, zero neon.`
+
+- **Remake 3 — `public/assets/images/scenes/ending_dark_truth.jpg`** *(currently a live-action photo with a 1940s fedora)*
+  - **Style Reference:** `main_menu.jpg`
+  - **Prompt:** `Hand-inked graphic novel noir illustration matching the EXACT bold ink outlines, moody watercolor-gouache wash, and dark slate-blue Pacific Northwest rain atmosphere of the reference image. Cold blue-hour wooden harbor pier in Riverstone after a midnight storm: a lone bareheaded detective (NO hat, NO fedora) with rain-damp dark hair in a weathered dark trenchcoat seen from behind standing by wet timber pilings overlooking misty black harbor water, distant muted crimson police taillights shimmering faintly along the foggy shoreline road. Melancholic detective graphic-novel finale, zero live-action photo look, zero text, zero neon.`
+
+- **Optional Polish — `public/assets/images/scenes/epilogue_dawn.jpg`** *(matches ink style, just slightly too bright/storybook)*
+  - **Style Reference:** `main_menu.jpg`
+  - **Prompt:** `Hand-inked graphic novel noir illustration matching the EXACT crisp black ink linework and moody atmospheric watercolor wash of the reference image, now at early clearing dawn after a violent storm. Riverstone harbor and wooden fishing piers emerging from heavy silver-blue morning mist as low dramatic storm clouds part over the pine ridge to reveal a restrained, cinematic streak of warm muted amber-gold sunrise reflecting across wet dark dock planks and calm bay water, distant lighthouse quiet on the rocky point. Grounded moody neo-noir dawn (not bright pastel cartoon), zero text.`
 
 ---
 
